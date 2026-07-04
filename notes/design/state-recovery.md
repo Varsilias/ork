@@ -70,6 +70,10 @@ post_destroy
 
 This means `failed` does not mean "nothing exists." It means "ork failed while doing work." If the component has enough state for destroy, `down` should try to clean it up.
 
+`ork down --force` is the escape hatch for repeated teardown failures. It still attempts teardown in reverse state order, but per-component artifact restore, destroy hook, and adapter destroy failures are recorded as skipped warnings instead of stopping the whole run. After attempting the remaining components, force mode deletes the environment state bundle and returns a non-zero forced-teardown error so automation can tell the cleanup was not fully clean.
+
+Force mode is weaker accounting, not stronger deletion. If a component is skipped, external resources may still exist and ork no longer has persisted state for a later retry.
+
 ## Reapply
 
 `ork up --reapply` disables the default skip for `applied` components.

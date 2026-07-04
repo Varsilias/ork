@@ -105,10 +105,10 @@ func recoveryHints(components []state.ComponentState) []string {
 	for _, component := range components {
 		switch component.Status {
 		case state.StatusDestroying:
-			hints = append(hints, fmt.Sprintf("%s was interrupted during destroy; run `ork down -e <env-id>` to retry cleanup.", component.Name))
+			hints = append(hints, fmt.Sprintf("%s was interrupted during destroy; run `ork down -e <env-id>` to retry cleanup. %s", component.Name, forceDownLastResortHint))
 		case state.StatusFailed:
 			if component.Stage.IsDestroyStage() {
-				hints = append(hints, fmt.Sprintf("%s failed during %s; run `ork down -e <env-id>` to retry cleanup.", component.Name, component.Stage))
+				hints = append(hints, fmt.Sprintf("%s failed during %s; run `ork down -e <env-id>` to retry cleanup. %s", component.Name, component.Stage, forceDownLastResortHint))
 			} else {
 				hints = append(hints, fmt.Sprintf("%s failed during %s; run `ork up -e <env-id>` to retry or `ork down -e <env-id>` to clean up.", component.Name, component.Stage))
 			}

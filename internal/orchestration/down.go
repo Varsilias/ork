@@ -15,9 +15,35 @@ import (
 	"ork/pkg/varresolvers"
 )
 
+// DownOptions controls teardown behavior.
+type DownOptions struct {
+	// Force continues past per-component teardown failures and deletes the
+	// environment state bundle at the end. It is an escape hatch for abandoned
+	// environments and may leave external resources behind.
+	Force bool
+}
+
+// ForcedDownError reports skipped teardown failures after --force removed state.
+type ForcedDownError struct {
+	Failures []error
+}
+
+func (e *ForcedDownError) Error() string {
+	if len(e.Failures) == 1 {
+		return fmt.Sprintf("forced teardown completed with 1 skipped failure: %v", e.Failures[0])
+	}
+	return fmt.Sprintf("forced teardown completed with %d skipped failures", len(e.Failures))
+}
+
 // RunDown restores recorded artifacts and destroys components in reverse state
 // order, saving progress after each lifecycle checkpoint.
 func RunDown(envID string, m *manifestcore.Manifest, logger logging.Logger, inputs map[string]string) error {
+	return RunDownWithOptions(envID, m, logger, inputs, DownOptions{})
+}
+
+// RunDownWithOptions restores recorded artifacts and destroys components in
+// reverse state order, saving progress after each lifecycle checkpoint.
+func RunDownWithOptions(envID string, m *manifestcore.Manifest, logger logging.Logger, inputs map[string]string, options DownOptions) error {
 	fmt.Printf("Tearing down sandbox: %s\n", envID)
 
 	inputsResolver, err := varresolvers.NewInputsResolver(inputs, m.Inputs)
@@ -130,6 +156,22 @@ func RunDown(envID string, m *manifestcore.Manifest, logger logging.Logger, inpu
 		}
 	}
 
+	var forcedFailures []error
+	recordForcedFailure := func(componentState state.ComponentState, stage state.Stage, err error) {
+		forcedErr := fmt.Errorf("component %q %s failed: %w", componentState.Name, stage, err)
+		forcedFailures = append(forcedFailures, forcedErr)
+		emitter.Emit(events.Event{
+			Type:      events.EventWarning,
+			Message:   "skipping failed teardown step because --force was set",
+			Component: componentState.Name,
+			Adapter:   componentState.Type,
+			Runner:    componentState.Runner.Name,
+			Stage:     string(stage),
+			Err:       err,
+			Hint:      "External resources for this component may still exist.",
+		})
+	}
+
 	for i := len(currentState.Components) - 1; i >= 0; i-- {
 		componentState := currentState.Components[i]
 		if componentState.Status == state.StatusDestroyed {
@@ -145,6 +187,14 @@ func RunDown(envID string, m *manifestcore.Manifest, logger logging.Logger, inpu
 		}
 
 		if err := stateManager.RestoreArtifacts(ctx, componentState, t); err != nil {
+			currentState.MarkComponentFailed(componentState.Name, state.StageDestroy)
+			if saveErr := stateManager.Save(currentState); saveErr != nil {
+				return fmt.Errorf("component %s artifact restore failed: %w (also failed to save failed state: %v)", componentState.Name, err, saveErr)
+			}
+			if options.Force {
+				recordForcedFailure(componentState, state.StageDestroy, fmt.Errorf("artifact restore failed: %w", err))
+				continue
+			}
 			return fmt.Errorf("component %s artifact restore failed: %w", componentState.Name, err)
 		}
 
@@ -174,6 +224,10 @@ func RunDown(envID string, m *manifestcore.Manifest, logger logging.Logger, inpu
 				if saveErr := stateManager.Save(currentState); saveErr != nil {
 					return fmt.Errorf("component %q pre_destroy hook failed: %w (also failed to save failed state: %v)", componentState.Name, err, saveErr)
 				}
+				if options.Force {
+					recordForcedFailure(componentState, state.StagePreDestroy, err)
+					continue
+				}
 				return fmt.Errorf("component %q pre_destroy hook failed: %w", componentState.Name, err)
 			}
 		}
@@ -196,6 +250,10 @@ func RunDown(envID string, m *manifestcore.Manifest, logger logging.Logger, inpu
 			})
 			if saveErr := stateManager.Save(currentState); saveErr != nil {
 				return fmt.Errorf("component %s destroy failed: %w (also failed to save failed state: %v)", componentState.Name, err, saveErr)
+			}
+			if options.Force {
+				recordForcedFailure(componentState, state.StageDestroy, err)
+				continue
 			}
 			return fmt.Errorf("component %s destroy failed: %w", componentState.Name, err)
 		}
@@ -225,6 +283,10 @@ func RunDown(envID string, m *manifestcore.Manifest, logger logging.Logger, inpu
 				if saveErr := stateManager.Save(currentState); saveErr != nil {
 					return fmt.Errorf("component %q post_destroy hook failed: %w (also failed to save failed state: %v)", componentState.Name, err, saveErr)
 				}
+				if options.Force {
+					recordForcedFailure(componentState, state.StagePostDestroy, err)
+					continue
+				}
 				return fmt.Errorf("component %q post_destroy hook failed: %w", componentState.Name, err)
 			}
 			currentState.MarkComponentDestroyed(componentState.Name, state.StagePostDestroy)
@@ -236,6 +298,11 @@ func RunDown(envID string, m *manifestcore.Manifest, logger logging.Logger, inpu
 
 	if err := stateManager.Delete(); err != nil {
 		return fmt.Errorf("failed to delete state after teardown: %w", err)
+	}
+
+	if len(forcedFailures) > 0 {
+		fmt.Printf("Forced teardown completed with %d skipped failure(s). Ork state was removed; some external resources may still exist.\n", len(forcedFailures))
+		return &ForcedDownError{Failures: forcedFailures}
 	}
 
 	fmt.Printf("Sandbox torn down\n")

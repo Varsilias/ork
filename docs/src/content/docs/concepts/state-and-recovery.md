@@ -55,6 +55,8 @@ After every component and post-destroy hook succeeds, `ork down` deletes the env
 
 If teardown fails before completion, state is kept so the next `down` can retry.
 
+If repeated teardown attempts are stuck, `ork down --force` skips per-component teardown failures and continues destroying the remaining components. At the end it deletes the environment state bundle and returns a non-zero error summarizing the skipped failures. Use this as a last resort: skipped components may still have external resources.
+
 ## Why Down Still Needs The Manifest
 
 Today, `ork down` needs the manifest for two pieces of live configuration that are intentionally not copied wholesale into state:

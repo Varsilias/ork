@@ -1,6 +1,7 @@
 package orchestration
 
 import (
+	"strings"
 	"testing"
 
 	"ork/pkg/state"
@@ -58,6 +59,9 @@ func TestUpActionForExistingComponent(t *testing.T) {
 			if tt.wantErr {
 				if err == nil {
 					t.Fatal("expected error")
+				}
+				if !strings.Contains(err.Error(), "--force") {
+					t.Fatalf("expected destroy-side error to mention --force: %v", err)
 				}
 				return
 			}

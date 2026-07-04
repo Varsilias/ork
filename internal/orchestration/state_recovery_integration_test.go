@@ -202,7 +202,7 @@ func TestRunUpBlocksOnFailedDestroyStage(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected up to block")
 	}
-	if !strings.Contains(err.Error(), "run down again") {
+	if !strings.Contains(err.Error(), "ork down -e <env-id>") || !strings.Contains(err.Error(), "--force") {
 		t.Fatalf("unexpected error: %v", err)
 	}
 }
@@ -242,6 +242,77 @@ func TestRunDownPersistsFailedDestroyStage(t *testing.T) {
 	if componentState.Stage != state.StageDestroy {
 		t.Fatalf("stage = %q, want %q", componentState.Stage, state.StageDestroy)
 	}
+}
+
+func TestRunDownForceSkipsFailedDestroyAndDeletesState(t *testing.T) {
+	stateRoot := t.TempDir()
+	workRoot := t.TempDir()
+	envID := "force-destroy-failure"
+	markerFile := filepath.Join(t.TempDir(), "force-marker")
+	adapterType := "test-failing-destroy-force"
+	adapters.Register(adapterType, failingDestroyAdapter{})
+
+	manifest := testManifest(stateRoot,
+		manifestcore.Component{
+			Name:    "cleanup",
+			Type:    "script",
+			Runner:  "local",
+			WorkDir: workRoot,
+			Env: map[string]string{
+				"MARKER_FILE": markerFile,
+			},
+		},
+		manifestcore.Component{
+			Name:   "broken",
+			Type:   adapterType,
+			Runner: "local",
+		},
+	)
+
+	current := state.New(envID, "test", &logging.NoopDebugLogger{})
+	current.UpsertComponent(state.ComponentState{
+		Name:    "cleanup",
+		Type:    "script",
+		Runner:  state.RunnerRef{Name: "local", Type: runners.RunnerTypeLocal},
+		WorkDir: filepath.Join(workRoot, "ork", envID, "cleanup"),
+		DestroyHooks: state.DestroyHooks{
+			PreDestroy: []manifestcore.Hook{{Command: `echo forced > "$MARKER_FILE"`}},
+		},
+		Status:  state.StatusApplied,
+		Stage:   state.StagePostApply,
+		Payload: map[string]interface{}{},
+	})
+	current.UpsertComponent(state.ComponentState{
+		Name:    "broken",
+		Type:    adapterType,
+		Runner:  state.RunnerRef{Name: "local", Type: runners.RunnerTypeLocal},
+		Status:  state.StatusApplied,
+		Stage:   state.StagePostApply,
+		Payload: map[string]interface{}{},
+	})
+	saveState(t, stateRoot, envID, current)
+
+	err := RunDownWithOptions(envID, manifest, testLogger{}, nil, DownOptions{Force: true})
+	if err == nil {
+		t.Fatal("expected forced down to report skipped failures")
+	}
+	var forcedErr *ForcedDownError
+	if !errors.As(err, &forcedErr) {
+		t.Fatalf("error = %T, want *ForcedDownError: %v", err, err)
+	}
+	if len(forcedErr.Failures) != 1 {
+		t.Fatalf("forced failures = %d, want 1", len(forcedErr.Failures))
+	}
+
+	data, err := os.ReadFile(markerFile)
+	if err != nil {
+		t.Fatalf("expected force mode to continue to cleanup component: %v", err)
+	}
+	if strings.TrimSpace(string(data)) != "forced" {
+		t.Fatalf("unexpected force marker content: %q", data)
+	}
+
+	assertStateDeleted(t, stateRoot, envID)
 }
 
 func TestRunDownUsesStoredDestroyHooksAndResolvedManifestEnv(t *testing.T) {
@@ -287,15 +358,7 @@ func TestRunDownUsesStoredDestroyHooksAndResolvedManifestEnv(t *testing.T) {
 		t.Fatalf("unexpected destroy marker content: %q", data)
 	}
 
-	backend := statebackends.NewLocal(stateRoot, &logging.NoopDebugLogger{})
-	manager := state.NewManager(envID, backend)
-	exists, err := manager.Exists(context.Background())
-	if err != nil {
-		t.Fatalf("failed to check state existence: %v", err)
-	}
-	if exists {
-		t.Fatal("expected state to be deleted after successful down")
-	}
+	assertStateDeleted(t, stateRoot, envID)
 }
 
 func testManifest(stateRoot string, components ...manifestcore.Component) *manifestcore.Manifest {
@@ -345,6 +408,19 @@ func saveState(t *testing.T, stateRoot string, envID string, current *state.OrkS
 	manager := state.NewManager(envID, backend)
 	if err := manager.Save(current); err != nil {
 		t.Fatalf("failed to save state: %v", err)
+	}
+}
+
+func assertStateDeleted(t *testing.T, stateRoot string, envID string) {
+	t.Helper()
+	backend := statebackends.NewLocal(stateRoot, &logging.NoopDebugLogger{})
+	manager := state.NewManager(envID, backend)
+	exists, err := manager.Exists(context.Background())
+	if err != nil {
+		t.Fatalf("failed to check state existence: %v", err)
+	}
+	if exists {
+		t.Fatal("expected state to be deleted")
 	}
 }
 
