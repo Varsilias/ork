@@ -92,7 +92,16 @@ func TestRecoveryHints(t *testing.T) {
 	if !strings.Contains(hints[0], "ork up") {
 		t.Fatalf("expected apply-side hint to mention up: %q", hints[0])
 	}
+	if strings.Contains(hints[0], "--force") {
+		t.Fatalf("did not expect apply-side hint to mention force: %q", hints[0])
+	}
 	if !strings.Contains(hints[1], "ork down") || strings.Contains(hints[1], "ork up") {
 		t.Fatalf("expected destroy-side hint to mention only down: %q", hints[1])
+	}
+	if !strings.Contains(hints[1], "--force") {
+		t.Fatalf("expected destroy-side hint to mention force: %q", hints[1])
+	}
+	if !strings.Contains(hints[2], "--force") {
+		t.Fatalf("expected destroying hint to mention force: %q", hints[2])
 	}
 }
