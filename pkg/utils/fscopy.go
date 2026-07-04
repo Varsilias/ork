@@ -78,15 +78,15 @@ func FSCopy(from, to FSWithPath, opts FSCopyOptions) (FSCopyResult, error) {
 		if err != nil {
 			return err
 		}
-		defer func(dstFile FileWriter) {
-			err := dstFile.Close()
-			if err != nil {
 
-			}
-		}(dstFile)
-
-		n, err := io.Copy(dstFile, srcFile)
-		if err != nil {
+		n, copyErr := io.Copy(dstFile, srcFile)
+		if closeErr := dstFile.Close(); closeErr != nil && copyErr == nil {
+			copyErr = closeErr
+		}
+		if copyErr != nil {
+			return copyErr
+		}
+		if err := to.FS.Chmod(toPath, info.Mode().Perm()); err != nil {
 			return err
 		}
 		totalBytes += n
