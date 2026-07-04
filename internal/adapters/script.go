@@ -194,6 +194,23 @@ func copyScriptFile(ctx context.Context, t runners.Runner, source string, destin
 	if copyRes.Error != nil {
 		return fmt.Errorf("error during script source copy: %w", copyRes.Error)
 	}
+	if err := makeRunnerFileExecutable(ctx, t, destination); err != nil {
+		return fmt.Errorf("failed to make script source executable: %w", err)
+	}
+	return nil
+}
+
+func makeRunnerFileExecutable(ctx context.Context, t runners.Runner, path string) error {
+	res, err := t.Exec(ctx, runners.ExecCommand{
+		Command: []string{"chmod", "+x", path},
+		Timeout: 0,
+	})
+	if err != nil {
+		return err
+	}
+	if res.Error != nil || res.ExitCode != 0 {
+		return fmt.Errorf("chmod +x %q failed with exit code %d: %v", path, res.ExitCode, res.Error)
+	}
 	return nil
 }
 

@@ -35,9 +35,9 @@ type FS interface {
 	ReadDir(path string) ([]FileInfo, error)
 	MkdirAll(path string) error
 	Create(path string) (FileWriter, error)
+	Chmod(path string, mode os.FileMode) error
 }
 
-// LocalFS implements FS interface for local filesystem
 // LocalFS implements FS against the local operating-system filesystem.
 type LocalFS struct{}
 
@@ -77,11 +77,14 @@ func (l *LocalFS) Create(path string) (FileWriter, error) {
 	return os.Create(path)
 }
 
+func (l *LocalFS) Chmod(path string, mode os.FileMode) error {
+	return os.Chmod(path, mode)
+}
+
 func (l *LocalFS) MkdirAll(path string) error {
 	return os.MkdirAll(path, 0755)
 }
 
-// SFTPFS implements FS interface for SFTP filesystem
 // SFTPFS implements FS using an initialized SFTP client.
 type SFTPFS struct {
 	SftpClient *sftp.Client
@@ -122,6 +125,10 @@ func (s *SFTPFS) ReadDir(path string) ([]FileInfo, error) {
 
 func (s *SFTPFS) Create(path string) (FileWriter, error) {
 	return s.SftpClient.Create(path)
+}
+
+func (s *SFTPFS) Chmod(path string, mode os.FileMode) error {
+	return s.SftpClient.Chmod(path, mode)
 }
 
 func (s *SFTPFS) MkdirAll(path string) error {
