@@ -3,7 +3,7 @@ title: Docker Compose
 description: Run Docker Compose projects as components.
 ---
 
-The Docker Compose adapter copies Compose files to the runner, runs `docker compose up -d`, captures published port metadata, and records enough state to run `docker compose down -v` later.
+The Docker Compose adapter copies Compose files to the runner, runs `docker compose up -d --build`, captures published port metadata, and records enough state to run `docker compose down -v --rmi local` later.
 
 ## Capabilities
 
@@ -100,18 +100,20 @@ Apply does the following:
 
 1. Copies `with` files to the component workdir.
 2. Copies Compose source files to the component workdir.
-3. Runs `docker compose -f ... -p <project> up -d`.
+3. Runs `docker compose -f ... -p <project> up -d --build`.
 4. Captures `_meta` port and binding outputs for declared Compose service ports.
 5. Stores command, compose files, environment, project name, and workdir in component state.
 
 ork warns when fixed host ports are declared because they can conflict across concurrent environments.
+
+Already-applied components are skipped by default. Use `ork up --reapply` when you want ork to call Compose again for an existing component. When Compose is called, ork includes `--build` so local image changes are rebuilt before containers are started.
 
 ## Destroy Behavior
 
 Destroy reads component state and runs:
 
 ```sh
-docker compose -f ... -p <project> down -v
+docker compose -f ... -p <project> down -v --rmi local
 ```
 
-Destroy uses the command, files, project name, environment, and workdir captured at apply time.
+Destroy uses the command, files, project name, environment, and workdir captured at apply time. `--rmi local` removes images that Compose built locally for the project so a later apply does not accidentally reuse stale local images.

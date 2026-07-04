@@ -120,7 +120,7 @@ Current repeated-up behavior is mostly orchestrator-owned:
 
 Adapters still own their native apply behavior when ork decides to call them:
 
-- Docker Compose runs `docker compose up -d`
+- Docker Compose runs `docker compose up -d --build`
 - Terraform runs `terraform apply`
 - CloudFormation deploys the stack, allowing stack updates
 - Script executes source files in the configured shell

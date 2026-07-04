@@ -7,7 +7,11 @@ import (
 	"reflect"
 	"testing"
 
+	"ork/pkg/events"
+	"ork/pkg/logging"
+	manifestcore "ork/pkg/manifest/core"
 	"ork/pkg/runners"
+	"ork/pkg/state"
 )
 
 type fakeComposePortRunner struct {
@@ -39,6 +43,39 @@ func (f fakeComposePortRunner) CopyFile(ctx context.Context, req runners.FileCop
 func (f fakeComposePortRunner) UsesNonAmbientCredentials() (bool, []string) { return false, nil }
 
 func (f fakeComposePortRunner) Disconnect() error { return nil }
+
+type fakeComposeCommandRunner struct {
+	execs  []runners.ExecCommand
+	copies []runners.FileCopyRequest
+}
+
+func (f *fakeComposeCommandRunner) Name() string { return "local" }
+
+func (f *fakeComposeCommandRunner) Type() runners.RunnerType { return runners.RunnerTypeLocal }
+
+func (f *fakeComposeCommandRunner) ValidateAndInitialize() error { return nil }
+
+func (f *fakeComposeCommandRunner) Capabilities() runners.Capabilities {
+	return runners.Capabilities{Exec: true, FileCopy: true}
+}
+
+func (f *fakeComposeCommandRunner) Exec(ctx context.Context, command runners.ExecCommand) (*runners.ExecResult, error) {
+	f.execs = append(f.execs, command)
+	return &runners.ExecResult{}, nil
+}
+
+func (f *fakeComposeCommandRunner) CopyFile(ctx context.Context, req runners.FileCopyRequest) (*runners.FileCopyResult, error) {
+	f.copies = append(f.copies, req)
+	return &runners.FileCopyResult{CopiedFiles: 1}, nil
+}
+
+func (f *fakeComposeCommandRunner) UsesNonAmbientCredentials() (bool, []string) { return false, nil }
+
+func (f *fakeComposeCommandRunner) Disconnect() error { return nil }
+
+type discardEmitter struct{}
+
+func (discardEmitter) Emit(events.Event) {}
 
 func TestLoadComposeFileAndExtractServicesNormalizesPortSyntax(t *testing.T) {
 	tmpDir := t.TempDir()
@@ -99,5 +136,59 @@ func TestDockerComposeCapturePortOutputs(t *testing.T) {
 	}
 	if outputs["_meta.bindings.services.web.80"] != "0.0.0.0:49153" {
 		t.Fatalf("unexpected binding output: %q", outputs["_meta.bindings.services.web.80"])
+	}
+}
+
+func TestDockerComposeApplyForcesBuild(t *testing.T) {
+	adapter := &DockerComposeAdapter{}
+	runner := &fakeComposeCommandRunner{}
+	component := &manifestcore.Component{
+		Name:    "web",
+		Type:    "docker-compose",
+		Runner:  "local",
+		WorkDir: "/work",
+		Source:  manifestcore.ComponentSource{Files: map[string]string{"compose.yml": "./compose.yml"}},
+		LoadedConfig: &DockerComposeConfig{
+			Services: map[string][]ComposeServiceMetaData{},
+		},
+	}
+	ctx := WithAdapterContext(context.Background(), NewAdapterContext("demo", &logging.NoopDebugLogger{}, discardEmitter{}))
+
+	if _, err := adapter.Apply(ctx, component, runner); err != nil {
+		t.Fatalf("Apply returned error: %v", err)
+	}
+	if len(runner.execs) != 1 {
+		t.Fatalf("expected one compose up exec, got %d", len(runner.execs))
+	}
+	want := []string{"docker", "compose", "-f", "compose.yml", "-p", "ork_demo_web", "up", "-d", "--build"}
+	if got := runner.execs[0].Command; !reflect.DeepEqual(got, want) {
+		t.Fatalf("compose up command mismatch\nwant: %#v\n got: %#v", want, got)
+	}
+}
+
+func TestDockerComposeDestroyRemovesLocalImages(t *testing.T) {
+	adapter := &DockerComposeAdapter{}
+	runner := &fakeComposeCommandRunner{}
+	componentState := state.ComponentState{
+		Name:   "web",
+		Runner: state.RunnerRef{Name: "local", Type: runners.RunnerTypeLocal},
+		Payload: map[string]interface{}{
+			"command":       []interface{}{"docker", "compose"},
+			"compose_files": []interface{}{"compose.yml"},
+			"env":           map[string]interface{}{},
+			"project_name":  "ork_demo_web",
+			"workdir":       "/work/ork/demo/web",
+		},
+	}
+
+	if err := adapter.Destroy(context.Background(), componentState, runner); err != nil {
+		t.Fatalf("Destroy returned error: %v", err)
+	}
+	if len(runner.execs) != 1 {
+		t.Fatalf("expected one compose down exec, got %d", len(runner.execs))
+	}
+	want := []string{"docker", "compose", "-f", "compose.yml", "-p", "ork_demo_web", "down", "-v", "--rmi", "local"}
+	if got := runner.execs[0].Command; !reflect.DeepEqual(got, want) {
+		t.Fatalf("compose down command mismatch\nwant: %#v\n got: %#v", want, got)
 	}
 }
