@@ -159,7 +159,7 @@ func (d *DockerComposeAdapter) Apply(ctx context.Context, c *manifestcore.Compon
 
 	projectName := composeProjectName(aCtx.envID, c.Name)
 	composeEnv := buildOrkManagedComposeEnv(c.Env, aCtx.envID, path.Dir(workDir), c.Name)
-	cmd := append(execCommand, "-p", projectName, "up", "-d")
+	cmd := append(execCommand, "-p", projectName, "up", "-d", "--build")
 
 	execRes, err := t.Exec(ctx, runners.ExecCommand{
 		WorkingDir: workDir,
@@ -224,7 +224,7 @@ func (d *DockerComposeAdapter) Destroy(ctx context.Context, componentState state
 		env[key] = value
 	}
 
-	cmd := append(execCommand, "-p", s.ProjectName, "down", "-v")
+	cmd := append(execCommand, "-p", s.ProjectName, "down", "-v", "--rmi", "local")
 	execRes, err := t.Exec(ctx, runners.ExecCommand{
 		WorkingDir: s.WorkDir,
 		Command:    cmd,

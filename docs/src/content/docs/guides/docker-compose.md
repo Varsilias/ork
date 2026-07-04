@@ -51,4 +51,4 @@ Use `with` files for supporting files that should be copied into the runner cont
 
 ## Teardown
 
-Destroy runs `docker compose down -v` using the command, workdir, files, and project name captured in state.
+Destroy runs `docker compose down -v --rmi local` using the command, workdir, files, and project name captured in state.
