@@ -22,6 +22,26 @@ A preview, test, or development environment often needs several steps:
 
 Each tool can do its own job well. ork exists to coordinate the environment as a whole: ordering, dependencies, execution location, state capture, inspection, retry, and teardown.
 
+## Teams Need More Than One Copy
+
+The same environment shape often needs to exist more than once.
+
+One developer may need a local Compose-backed variant while another tests a branch on a remote runner. Engineers may also be working on changes that conflict at the service, data, or infrastructure layer, where isolated environments are safer than sharing one mutable stack. A pull request may need its own preview. A demo may need a slightly different configuration from a smoke-test run.
+
+Without a shared lifecycle, each variant becomes a hand-rolled copy of scripts, Compose commands, state files, ports, names, and cleanup steps.
+
+This is the shape of staging hell: one shared, mutable environment carrying too many branches, partial migrations, stale services, overwritten test data, and unclear ownership. The problem is not that staging exists. The problem is when staging becomes the only place where conflicting work can be tested.
+
+ork uses the manifest to describe the shape of the environment and the environment ID to identify one concrete instance of that shape:
+
+```sh
+ork up -e alice-api-test
+ork up -e bob-compose-demo
+ork up -e pr-184
+```
+
+That makes multi-developer and multi-preview workflows easier to reason about: the shape stays reviewable, while each live variant gets its own state, work directories, outputs, and teardown path.
+
 ## Teardown Is First-Class
 
 Many workflows optimize for `up`.

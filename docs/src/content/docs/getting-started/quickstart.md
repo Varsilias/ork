@@ -51,15 +51,21 @@ components:
 ## Apply
 
 ```sh
-ork up --env-id demo
+ork up -e demo
 ```
 
 ork applies the component and writes state under `.ork/demo` by default.
 
+The environment ID names this concrete instance of the manifest. To boot another variant, use a different ID:
+
+```sh
+ork up -e demo-two
+```
+
 ## Inspect
 
 ```sh
-ork state inspect --env-id demo
+ork state inspect -e demo
 ```
 
 The default table output shows component status, stage, type, runner, and timestamps. It intentionally does not print outputs, payloads, or artifact contents.
@@ -67,7 +73,7 @@ The default table output shows component status, stage, type, runner, and timest
 ## Destroy
 
 ```sh
-ork down --env-id demo
+ork down -e demo
 ```
 
 After a successful destroy, ork deletes the whole environment state bundle, including artifacts.
