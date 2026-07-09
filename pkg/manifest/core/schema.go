@@ -57,17 +57,17 @@ type ComponentType string
 
 // Hook is a shell command executed around an adapter lifecycle operation.
 type Hook struct {
-	Command string            `yaml:"command"`
-	Shell   []string          `yaml:"shell,omitempty"`
-	Env     map[string]string `yaml:"env,omitempty"`
+	Command string            `yaml:"command" json:"command"`
+	Shell   []string          `yaml:"shell,omitempty" json:"shell,omitempty"`
+	Env     map[string]string `yaml:"env,omitempty" json:"env,omitempty"`
 }
 
 // Hooks groups commands by component lifecycle phase.
 type Hooks struct {
-	PreApply    []Hook `yaml:"pre_apply,omitempty"`
-	PostApply   []Hook `yaml:"post_apply,omitempty"`
-	PreDestroy  []Hook `yaml:"pre_destroy,omitempty"`
-	PostDestroy []Hook `yaml:"post_destroy,omitempty"`
+	PreApply    []Hook `yaml:"pre_apply,omitempty" json:"pre_apply,omitempty"`
+	PostApply   []Hook `yaml:"post_apply,omitempty" json:"post_apply,omitempty"`
+	PreDestroy  []Hook `yaml:"pre_destroy,omitempty" json:"pre_destroy,omitempty"`
+	PostDestroy []Hook `yaml:"post_destroy,omitempty" json:"post_destroy,omitempty"`
 }
 
 func (h Hooks) HasApplyHooks() bool {

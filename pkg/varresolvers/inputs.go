@@ -41,6 +41,5 @@ func (r *InputsResolver) Resolve(ctx context.Context, expr string) (string, erro
 		return val, nil
 	}
 
-	fmt.Println(expr, r.Inputs)
 	return "", fmt.Errorf("input variable %q not found", expr)
 }
