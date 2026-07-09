@@ -21,7 +21,7 @@ head:
 
     <aside class="ork-terminal" aria-label="Terminal preview">
       <div class="ork-terminal-title">Terminal</div>
-      <pre>$ ork up --env-id pr-123{"\n"}<span>[local &gt; setup]</span> apply started{"\n"}<span>[local &gt; setup]</span> outputs captured{"\n\n"}$ ork state inspect --env-id pr-123{"\n"}component  status   stage{"\n"}setup      applied  post_apply{"\n\n"}$ ork down --env-id pr-123{"\n"}<span>[local &gt; setup]</span> destroyed{"\n"}state bundle deleted</pre>
+      <pre>$ ork up -e pr-123{"\n"}<span>[local &gt; setup]</span> apply started{"\n"}<span>[local &gt; setup]</span> outputs captured{"\n\n"}$ ork state inspect -e pr-123{"\n"}component  status   stage{"\n"}setup      applied  post_apply{"\n\n"}$ ork down -e pr-123{"\n"}<span>[local &gt; setup]</span> destroyed{"\n"}state bundle deleted</pre>
     </aside>
   </section>
 
@@ -58,7 +58,7 @@ head:
   <section class="ork-band ork-manifest">
     <aside class="ork-code-card" aria-label="Manifest preview">
       <div class="ork-filebar"><span>ork.yaml</span></div>
-      <pre><span class="ork-yaml-key">components</span>:{"\n"}  <span class="ork-yaml-key">web</span>:{"\n"}    <span class="ork-yaml-key">type</span>: docker-compose{"\n"}    <span class="ork-yaml-key">runner</span>: local{"\n"}    <span class="ork-yaml-key">source</span>:{"\n"}      <span class="ork-yaml-key">files</span>:{"\n"}        <span class="ork-yaml-key">docker-compose.yml</span>: <span class="ork-yaml-string">./compose.yml</span>{"\n\n"}  <span class="ork-yaml-key">smoke</span>:{"\n"}    <span class="ork-yaml-key">type</span>: script{"\n"}    <span class="ork-yaml-key">depends_on</span>: [web]{"\n"}    <span class="ork-yaml-key">env</span>:{"\n"}      <span class="ork-yaml-key">BASE_URL</span>: <span class="ork-yaml-string">{"\"http://localhost:${web.outputs._meta.ports.services.web.80}\""}</span>{"\n"}    <span class="ork-yaml-key">source</span>:{"\n"}      <span class="ork-yaml-key">embedded</span>: |{"\n"}        <span class="ork-yaml-muted">curl -fsS "$BASE_URL/health"</span></pre>
+      <pre><span class="ork-yaml-key">components</span>:{"\n"}  <span class="ork-yaml-key">web</span>:{"\n"}    <span class="ork-yaml-key">type</span>: docker-compose{"\n"}    <span class="ork-yaml-key">runner</span>: local{"\n"}    <span class="ork-yaml-key">source</span>:{"\n"}      <span class="ork-yaml-key">files</span>:{"\n"}        <span class="ork-yaml-key">docker-compose.yml</span>: <span class="ork-yaml-string">./compose.yml</span>{"\n\n"}  <span class="ork-yaml-key">smoke</span>:{"\n"}    <span class="ork-yaml-key">type</span>: script{"\n"}    <span class="ork-yaml-key">runner</span>: local{"\n"}    <span class="ork-yaml-key">depends_on</span>: [web]{"\n"}    <span class="ork-yaml-key">env</span>:{"\n"}      <span class="ork-yaml-key">BASE_URL</span>: <span class="ork-yaml-string">{"\"http://localhost:${web.outputs._meta.ports.services.web.80}\""}</span>{"\n"}    <span class="ork-yaml-key">source</span>:{"\n"}      <span class="ork-yaml-key">embedded</span>: |{"\n"}        <span class="ork-yaml-muted">curl -fsS "$BASE_URL/health"</span></pre>
     </aside>
 
     <div class="ork-manifest-copy">

@@ -7,9 +7,20 @@ ork is an environment orchestration tool for short-lived infrastructure and appl
 
 You define an environment in `ork.yaml`. ork applies each component in dependency order, captures component outputs, persists operational state, and can later destroy the environment from that state.
 
+The same manifest can be started more than once with different environment IDs. That makes it useful for booting multiple variants of the same stack: one per developer, pull request, demo, test run, or configuration experiment.
+
+```sh
+ork up -e alice-api-test
+ork up -e bob-compose-demo
+ork up -e pr-184
+```
+
+Each environment gets its own state bundle and ork-managed work directories, so teams can share the shape of an environment without sharing one live instance.
+
 ## Good Fits
 
 - Preview environments for pull requests
+- Per-developer variants of the same app stack
 - Local or CI smoke environments
 - Integration test sandboxes
 - Temporary demos
