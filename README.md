@@ -20,7 +20,13 @@ Current areas of focus:
 
 ## Quickstart
 
-Install the CLI:
+Install the CLI on macOS:
+
+```sh
+brew install orkhq/tap/ork
+```
+
+Or use the direct installer on Linux or macOS:
 
 ```sh
 curl -fsSL https://tryork.dev/install | sh

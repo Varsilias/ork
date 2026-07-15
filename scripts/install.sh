@@ -4,6 +4,10 @@ set -eu
 repo="orkhq/ork"
 version="${ORK_VERSION:-latest}"
 install_dir="${ORK_INSTALL_DIR:-}"
+download_retries="${ORK_DOWNLOAD_RETRIES:-3}"
+download_retry_delay="${ORK_DOWNLOAD_RETRY_DELAY:-2}"
+download_connect_timeout="${ORK_DOWNLOAD_CONNECT_TIMEOUT:-15}"
+download_max_time="${ORK_DOWNLOAD_MAX_TIME:-300}"
 
 say() {
   printf '%s\n' "$*"
@@ -16,6 +20,47 @@ fail() {
 
 need() {
   command -v "$1" >/dev/null 2>&1 || fail "missing required command: $1"
+}
+
+curl_supports() {
+  curl --help all 2>/dev/null | grep -q -- "$1"
+}
+
+curl_retry_flags() {
+  if curl_supports "--retry-all-errors"; then
+    printf '%s\n' "--retry-all-errors"
+    return
+  fi
+
+  if curl_supports "--retry-connrefused"; then
+    printf '%s\n' "--retry-connrefused"
+    return
+  fi
+
+  printf '%s\n' ""
+}
+
+download_file() {
+  url="$1"
+  output="$2"
+  label="$3"
+  retry_flags="$(curl_retry_flags)"
+  progress_flags="-sS"
+
+  if [ -t 2 ]; then
+    progress_flags="--progress-bar"
+  fi
+
+  say "$label"
+  curl --fail --location --show-error \
+    $progress_flags \
+    --connect-timeout "$download_connect_timeout" \
+    --max-time "$download_max_time" \
+    --retry "$download_retries" \
+    --retry-delay "$download_retry_delay" \
+    $retry_flags \
+    "$url" \
+    -o "$output"
 }
 
 default_install_dir() {
@@ -49,7 +94,16 @@ normalize_arch() {
 }
 
 latest_version() {
-  latest_url="$(curl -fsSLI -o /dev/null -w '%{url_effective}' "https://github.com/$repo/releases/latest")"
+  retry_flags="$(curl_retry_flags)"
+  latest_url="$(curl --fail --silent --show-error --location --head \
+    --connect-timeout "$download_connect_timeout" \
+    --max-time "$download_max_time" \
+    --retry "$download_retries" \
+    --retry-delay "$download_retry_delay" \
+    $retry_flags \
+    -o /dev/null \
+    -w '%{url_effective}' \
+    "https://github.com/$repo/releases/latest")"
   tag="${latest_url##*/}"
   [ "$tag" != "latest" ] && [ "$tag" != "releases" ] || fail "could not resolve latest release for $repo"
   printf '%s\n' "$tag"
@@ -108,10 +162,9 @@ tmp_dir="$(mktemp -d 2>/dev/null || mktemp -d -t ork-install)"
 trap 'rm -rf "$tmp_dir"' EXIT INT TERM
 
 say "Installing ork $version for $suffix"
-say "Downloading $archive_url"
-curl -fsSL "$archive_url" -o "$tmp_dir/$asset"
+download_file "$archive_url" "$tmp_dir/$asset" "Downloading $asset"
 
-if curl -fsSL "$checksums_url" -o "$tmp_dir/checksums.txt"; then
+if download_file "$checksums_url" "$tmp_dir/checksums.txt" "Downloading checksums.txt"; then
   verify_checksum "$tmp_dir/checksums.txt" "$tmp_dir/$asset" "$asset"
 else
   say "No checksums.txt found for $version; skipping checksum verification."

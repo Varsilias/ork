@@ -7,6 +7,14 @@ This quickstart runs a local script component, captures an output, inspects stat
 
 ## Install ork
 
+On macOS:
+
+```sh
+brew install orkhq/tap/ork
+```
+
+On Linux, or for a direct installer:
+
 ```sh
 curl -fsSL https://tryork.dev/install | sh
 ```
