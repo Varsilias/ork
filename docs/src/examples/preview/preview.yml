@@ -25,18 +25,14 @@ jobs:
     steps:
       # Trusted PRs only. Review the exact commit before labelling it.
       # PR scripts can access deployment credentials, including during cleanup.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
 
-      - name: Install ork
-        run: |
-          set -euo pipefail
-          curl -fsSL https://tryork.dev/install | sh
-          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - uses: orkhq/setup-ork@v1
 
-      - uses: aws-actions/configure-aws-credentials@v4
+      - uses: aws-actions/configure-aws-credentials@v6
         with:
           role-to-assume: ${{ vars.PREVIEW_ROLE_ARN }}
           aws-region: ${{ env.AWS_REGION }}
@@ -51,13 +47,25 @@ jobs:
           printf '%s\n' "$HOST_KEYS" > "$RUNNER_TEMP/known_hosts"
 
       - name: Start the labelled revision
+        id: preview
         if: github.event.action == 'labeled' && github.event.pull_request.state == 'open'
+        uses: orkhq/ork-action@v1
+        with:
+          command: up
+          environment: ${{ env.ENV_ID }}
+          outputs: port=web.outputs._meta.ports.services.web.80
+
+      - name: Share the preview
+        if: steps.preview.outcome == 'success'
+        env:
+          PORT: ${{ steps.preview.outputs.port }}
         run: |
-          set -euo pipefail
-          ork up -e "$ENV_ID"
-          port=$(ork state inspect -e "$ENV_ID" --get web.outputs._meta.ports.services.web.80)
-          echo "Preview: http://$PREVIEW_HOST:$port/checkout" >> "$GITHUB_STEP_SUMMARY"
+          echo "Preview: http://$PREVIEW_HOST:$PORT/checkout" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Remove the preview if it exists
         if: github.event.action == 'unlabeled' || github.event.action == 'closed'
-        run: ork down -e "$ENV_ID" --ignore-not-found
+        uses: orkhq/ork-action@v1
+        with:
+          command: down
+          environment: ${{ env.ENV_ID }}
+          ignore-not-found: true

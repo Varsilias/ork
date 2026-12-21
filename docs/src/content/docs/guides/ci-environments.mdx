@@ -33,7 +33,7 @@ state:
 
 This proof of concept gives each pull request its own checkout app. Adding the `preview` label starts the app and publishes its URL in the Actions run summary. Removing the label, closing the PR or merging it triggers teardown.
 
-For PR #128, both jobs use `pr-128`. The app runs on an SSH host, and [S3 state](/reference/state-backends/) lets a different CI worker tear it down.
+For PR #128, both runs use `pr-128`. The app runs on an SSH host, and [S3 state](/reference/state-backends/) lets a different CI worker tear it down.
 
 ### Environment
 
@@ -48,6 +48,8 @@ Compose assigns a host port, which the check script uses to test `/health` and `
 
 ### Workflow
 
+[setup-ork](https://github.com/orkhq/setup-ork) installs the latest CLI. [ork-action](https://github.com/orkhq/ork-action) runs `up` and `down`. The `outputs` mapping exposes the published port as `steps.preview.outputs.port` for the run summary.
+
 The workflow uses an AWS role via OIDC for S3 access and a dedicated SSH key with verified host keys. The preview host needs Docker Compose, registry access and curl. Restrict access to the published ports.
 
 :::caution[Trusted branches only]
@@ -56,6 +58,6 @@ This example skips forks. PR code can access AWS and SSH credentials, including 
 
 <Code code={workflowFiles.preview['preview.yml']} lang="yaml" title=".github/workflows/preview.yml" />
 
-The example requires a release with `ork state inspect --get` and `ork down --ignore-not-found`. If a reviewer removes the label and later closes the PR, the second cleanup succeeds even though the first already removed the state.
+This example requires ork `v0.1.0-dev.6` or later. With `ignore-not-found: true`, closing a PR after removing the label succeeds even if the first cleanup already removed the preview.
 
 New pushes leave the deployed image unchanged. Cleanup reads the PR head at the time of the event, so keep the project, state location and runners compatible.
