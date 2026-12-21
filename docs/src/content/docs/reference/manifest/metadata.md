@@ -3,7 +3,7 @@ title: Metadata
 description: Descriptive manifest metadata fields.
 ---
 
-`metadata` is descriptive. It is not currently required for local execution.
+The top-level `name` identifies the [project](/concepts/environments/). The optional `metadata` block describes it.
 
 ```yaml
 metadata:

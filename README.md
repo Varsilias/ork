@@ -87,6 +87,21 @@ Ork identifies an environment by project and environment ID. Set top-level `name
 
 `ork environments list` (or `ork env ls`) shows environments in this project. Use `--all` for every project in the configured state backend and `-o json` for scripts. After a successful `down`, ork deletes the environment state bundle and the environment leaves the list.
 
+## Agent skills
+
+Run the [skills CLI](https://github.com/vercel-labs/skills) from the root of the project where you want to use Ork.
+
+```sh
+npx skills add orkhq/ork
+```
+
+To install just one skill, append `--skill ork-migrate` or `--skill ork`.
+
+- [`$ork-migrate`](.agents/skills/ork-migrate/SKILL.md) helps bring an existing workflow into Ork. Try “Use $ork-migrate to set up our Compose dependencies and seed script for parallel local development. Leave shared infrastructure alone.”
+- [`$ork`](.agents/skills/ork/SKILL.md) works with an existing manifest. Try “Use $ork to run the integration suite in a fresh environment and clean it up afterwards.”
+
+Running environments requires the Ork CLI and the tools used by your manifest. See the [agent skills guide](https://tryork.dev/getting-started/skills/) for example prompts and verification steps.
+
 ## Documentation
 
 The public documentation lives in [`docs/`](docs/) and is built with Astro Starlight. Implementation contracts and architectural decisions are indexed in [`notes/README.md`](notes/README.md).

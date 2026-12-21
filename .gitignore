@@ -51,3 +51,4 @@ bin/
 !docs/**/*.md
 !docs/**/*.mdx
 !notes/**/*.md
+!/.agents/skills/**/*.md

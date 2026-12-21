@@ -23,6 +23,7 @@ export default defineConfig({
 						{ label: 'Why ork Exists', slug: 'getting-started/why-ork-exists' },
 						{ label: 'Installation', slug: 'getting-started/installation' },
 						{ label: 'Quickstart', slug: 'getting-started/quickstart' },
+						{ label: 'Agent skills', slug: 'getting-started/skills' },
 					],
 				},
 				{
