@@ -48,7 +48,7 @@ When both `--params-file` and `--param` provide the same key, the CLI `--param` 
 ## down
 
 ```sh
-ork down --env-id <id> [--file ork.yaml] [--param key=value] [--params-file path] [--force]
+ork down --env-id <id> [--file ork.yaml] [--param key=value] [--params-file path] [--ignore-not-found] [--force]
 ```
 
 Destroys an environment from persisted state.
@@ -56,6 +56,8 @@ Destroys an environment from persisted state.
 `down` still needs the manifest today so ork can load the state backend and runner topology.
 
 `down` accepts the same `--param` and `--params-file` inputs as `up`, so runner and component environment pointers can be resolved during teardown.
+
+By default, missing environment state is an error. Use `ork down -e pr-128 --ignore-not-found` for repeatable cleanup in CI. The flag only skips teardown when the backend reports no saved state for that project and environment. Invalid state, access errors and teardown failures still return a non-zero exit code.
 
 Use `--force` only when repeated teardown attempts are stuck. Force mode skips per-component teardown failures, continues with the remaining components, deletes the environment state bundle at the end, and reports skipped failures with a non-zero exit code. It does not guarantee external resources were deleted.
 

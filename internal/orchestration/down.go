@@ -2,6 +2,7 @@ package orchestration
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 
@@ -17,6 +18,9 @@ import (
 
 // DownOptions controls teardown behavior.
 type DownOptions struct {
+	// IgnoreNotFound allows cleanup when the environment has no saved state.
+	IgnoreNotFound bool
+
 	// Force continues past per-component teardown failures and deletes the
 	// environment state bundle at the end. It is an escape hatch for abandoned
 	// environments and may leave external resources behind.
@@ -61,6 +65,10 @@ func RunDownWithOptions(envID string, m *manifestcore.Manifest, logger logging.L
 	}
 	stateManager := state.NewManager(state.Key{Project: m.Name, EnvID: envID}, stateBackend)
 	currentState, err := stateManager.Load()
+	if options.IgnoreNotFound && errors.Is(err, state.ErrNotFound) {
+		fmt.Printf("No saved state for %s/%s. Nothing to tear down.\n", m.Name, envID)
+		return nil
+	}
 	if err != nil {
 		return fmt.Errorf("failed to load state: %w", err)
 	}

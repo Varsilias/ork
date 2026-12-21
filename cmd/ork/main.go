@@ -25,7 +25,7 @@ func main() {
 	var isDebug bool
 	var envID string
 	var reapply bool
-	var downForce bool
+	var downOptions orchestration.DownOptions
 	var stateInspectOutput string
 	var initForce bool
 	var initName string
@@ -127,16 +127,15 @@ func main() {
 			return orchestration.RunDownWithOptions(envID, m, logger.With(
 				logging.Field{Key: "command", Value: "down"},
 				logging.Field{Key: "manifest", Value: manifestPath},
-			), params.Merge(), orchestration.DownOptions{
-				Force: downForce,
-			})
+			), params.Merge(), downOptions)
 		},
 	}
 	downCmd.PersistentFlags().StringVarP(&manifestPath, "file", "f", "ork.yaml", "Path to manifest")
 	downCmd.PersistentFlags().StringArrayVar(&cliParams, "param", []string{}, "Secret in key=value format (repeatable)")
 	downCmd.PersistentFlags().StringVar(&paramsFile, "params-file", "", "Path to YAML or env params file")
 	downCmd.PersistentFlags().StringVarP(&envID, "env-id", "e", "", "Environment ID")
-	downCmd.PersistentFlags().BoolVar(&downForce, "force", false, "Continue past teardown failures, delete state, and report skipped failures")
+	downCmd.PersistentFlags().BoolVar(&downOptions.IgnoreNotFound, "ignore-not-found", false, "Succeed if the environment has no saved state")
+	downCmd.PersistentFlags().BoolVar(&downOptions.Force, "force", false, "Continue past teardown failures, delete state, and report skipped failures")
 	_ = downCmd.MarkPersistentFlagRequired("env-id")
 
 	stateCmd := &cobra.Command{

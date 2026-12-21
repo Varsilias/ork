@@ -476,3 +476,46 @@ func TestSameEnvironmentInTwoProjects(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestDownIgnoreNotFound(t *testing.T) {
+	root := t.TempDir()
+	const id = "pr-128"
+	m := testManifest(root, manifestcore.Component{
+		Name: "setup", Type: "script", Runner: "local", WorkDir: t.TempDir(),
+		Source: manifestcore.ComponentSource{Embedded: "exit 0\n"},
+	})
+	if err := RunDown(id, m, testLogger{}, nil); !errors.Is(err, state.ErrNotFound) {
+		t.Fatalf("default down should report missing state, got %v", err)
+	}
+	down := func() {
+		t.Helper()
+		if err := RunDownWithOptions(id, m, testLogger{}, nil, DownOptions{IgnoreNotFound: true}); err != nil {
+			t.Fatal(err)
+		}
+		assertStateDeleted(t, root, id)
+	}
+	down()
+	if err := RunUp(id, m, testLogger{}, nil); err != nil {
+		t.Fatal(err)
+	}
+	down()
+	down()
+}
+
+func TestDownIgnoreNotFoundRejectsInvalidState(t *testing.T) {
+	root := t.TempDir()
+	m := testManifest(root)
+	dir := filepath.Join(root, m.Name, "pr-128")
+	if err := os.MkdirAll(dir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	for _, data := range []string{"invalid", `{"project":"other","env_id":"pr-128"}`} {
+		if err := os.WriteFile(filepath.Join(dir, "state.json"), []byte(data), 0600); err != nil {
+			t.Fatal(err)
+		}
+		err := RunDownWithOptions("pr-128", m, testLogger{}, nil, DownOptions{IgnoreNotFound: true})
+		if err == nil || errors.Is(err, state.ErrNotFound) {
+			t.Fatalf("invalid state %q should fail cleanup, got %v", data, err)
+		}
+	}
+}

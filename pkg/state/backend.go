@@ -2,10 +2,14 @@ package state
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"ork/pkg/utils"
 )
+
+// ErrNotFound indicates that the requested environment has no saved state.
+var ErrNotFound = errors.New("state file not found")
 
 // Key identifies an environment within a state backend.
 type Key struct {
@@ -32,6 +36,7 @@ func (k Key) Check(s *OrkState) error {
 type Backend interface {
 	// ListEnvironments returns saved keys for one project, or all projects when empty.
 	ListEnvironments(ctx context.Context, project string) ([]Key, error)
+	// Load wraps ErrNotFound only when the state document is missing.
 	Load(ctx context.Context, env Key) (*OrkState, error)
 	Save(ctx context.Context, env Key, state *OrkState) error
 	Exists(ctx context.Context, env Key) (bool, error)

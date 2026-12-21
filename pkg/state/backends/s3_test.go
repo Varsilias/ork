@@ -2,6 +2,8 @@ package statebackends
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -381,5 +383,31 @@ func TestS3ListEnvironments(t *testing.T) {
 		if client.listPrefix != prefix+"shop/" {
 			t.Fatalf("listed prefix %q, want %q", client.listPrefix, prefix+"shop/")
 		}
+	}
+}
+
+func TestS3LoadMissingState(t *testing.T) {
+	for _, code := range []string{"NoSuchKey", "NoSuchBucket", "AccessDenied", "NotFound"} {
+		t.Run(code, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				status := http.StatusNotFound
+				if code == "AccessDenied" {
+					status = http.StatusForbidden
+				}
+				w.WriteHeader(status)
+				fmt.Fprintf(w, "<Error><Code>%s</Code></Error>", code)
+			}))
+			defer server.Close()
+			cfg := S3Config{Bucket: "ork-state", Endpoint: server.URL, ForcePathStyle: true}
+			client := newS3Client(aws.Config{
+				Region:      "us-east-1",
+				Credentials: credentials.NewStaticCredentialsProvider("access", "secret", ""),
+			}, cfg)
+			backend := NewS3(client, cfg, &logging.NoopDebugLogger{})
+			_, err := backend.Load(t.Context(), state.Key{Project: "shop", EnvID: "pr-128"})
+			if err == nil || errors.Is(err, state.ErrNotFound) != (code == "NoSuchKey") {
+				t.Fatalf("unexpected error for %s: %v", code, err)
+			}
+		})
 	}
 }

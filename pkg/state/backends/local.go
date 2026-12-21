@@ -100,7 +100,7 @@ func (b *Local) Load(ctx context.Context, env state.Key) (*state.OrkState, error
 	data, err := os.ReadFile(stateFile)
 	if err != nil {
 		if os.IsNotExist(err) {
-			return nil, fmt.Errorf("state file not found: %s (environment may not exist or was never created)", stateFile)
+			return nil, fmt.Errorf("%w: %s (environment may not exist or was never created)", state.ErrNotFound, stateFile)
 		}
 		return nil, fmt.Errorf("failed to read state file: %w", err)
 	}

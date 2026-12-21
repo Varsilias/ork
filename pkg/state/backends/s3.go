@@ -12,6 +12,9 @@ import (
 	"path"
 	"strings"
 
+	"ork/pkg/logging"
+	"ork/pkg/state"
+
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/config"
 	"github.com/aws/aws-sdk-go-v2/credentials"
@@ -19,8 +22,6 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/s3/types"
 	"github.com/aws/smithy-go"
 	"github.com/go-viper/mapstructure/v2"
-	"ork/pkg/logging"
-	"ork/pkg/state"
 )
 
 // S3Config configures AWS S3 or an S3-compatible object store.
@@ -229,8 +230,10 @@ func (b *S3) Load(ctx context.Context, env state.Key) (*state.OrkState, error) {
 		Key:    aws.String(key),
 	})
 	if err != nil {
-		if isS3NotFound(err) {
-			return nil, fmt.Errorf("state file not found: s3://%s/%s (environment may not exist or was never created)", b.bucket, key)
+		// A generic 404 can also mean a missing bucket or a bad endpoint.
+		var apiErr smithy.APIError
+		if errors.As(err, &apiErr) && apiErr.ErrorCode() == "NoSuchKey" {
+			return nil, fmt.Errorf("%w: s3://%s/%s (environment may not exist or was never created)", state.ErrNotFound, b.bucket, key)
 		}
 		return nil, fmt.Errorf("failed to read S3 state object: %w", err)
 	}
