@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"ork/pkg/state"
+	statebackends "ork/pkg/state/backends"
 )
 
 func TestRenderStateInspectTable(t *testing.T) {
@@ -103,5 +104,48 @@ func TestRecoveryHints(t *testing.T) {
 	}
 	if !strings.Contains(hints[2], "--force") {
 		t.Fatalf("expected destroying hint to mention force: %q", hints[2])
+	}
+}
+
+func TestStateInspectGet(t *testing.T) {
+	root := t.TempDir()
+	key := state.Key{Project: "test", EnvID: "pr-128"}
+	current := &state.OrkState{
+		Project: key.Project, EnvID: key.EnvID,
+		Components: []state.ComponentState{
+			{Name: "api", Outputs: map[string]string{"url": "other"}},
+			{Name: "web", Outputs: map[string]string{
+				"url": "https://example.com", "_meta.ports.services.web.80": "31234",
+				"empty": "", "lines": "one\ntwo",
+			}, Payload: map[string]any{"token": "private"}},
+		},
+	}
+	if err := statebackends.NewLocal(root, nil).Save(t.Context(), key, current); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct{ selector, want, wantErr string }{
+		{"web.outputs.url", "https://example.com\n", ""},
+		{"web.outputs._meta.ports.services.web.80", "31234\n", ""},
+		{"web.outputs.empty", "\n", ""},
+		{"web.outputs.lines", "one\ntwo\n", ""},
+		{"unknown.outputs.url", "", "component"},
+		{"web.outputs.token", "", "not found"},
+		{"web.payload.token", "", "invalid"},
+		{".outputs.url", "", "invalid"},
+		{"web.outputs.", "", "invalid"},
+	} {
+		t.Run(tc.selector, func(t *testing.T) {
+			var out bytes.Buffer
+			err := RunStateInspect(key.EnvID, testManifest(root), testLogger{}, nil, StateInspectOptions{Get: tc.selector, Writer: &out})
+			if tc.wantErr == "" && err != nil {
+				t.Fatal(err)
+			}
+			if tc.wantErr != "" && (err == nil || !strings.Contains(err.Error(), tc.wantErr)) {
+				t.Fatalf("expected error containing %q, got %v", tc.wantErr, err)
+			}
+			if out.String() != tc.want {
+				t.Fatalf("got %q, want %q", out.String(), tc.want)
+			}
+		})
 	}
 }

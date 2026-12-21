@@ -83,6 +83,8 @@ bin/ork down --env-id demo
 
 Ork identifies an environment by project and environment ID. Set top-level `name` to keep the project stable across checkouts. Otherwise Ork uses the manifest directory name. Give independent manifests in the same folder distinct names so they can both run `demo` safely.
 
+To read one saved component output in a script, use `ork state inspect -e pr-128 --get gateway.outputs.url`.
+
 **Alpha upgrade** — Tear down existing environments with the previous CLI before upgrading. Move `metadata.id` to top-level `name`. Ork now stores state under `.ork/<project>/<env-id>/` and does not migrate older state.
 
 `ork environments list` (or `ork env ls`) shows environments in this project. Use `--all` for every project in the configured state backend and `-o json` for scripts. After a successful `down`, ork deletes the environment state bundle and the environment leaves the list. For repeatable CI cleanup, `ork down -e demo --ignore-not-found` succeeds when there is no saved state for that environment.

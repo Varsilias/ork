@@ -55,8 +55,7 @@ jobs:
         run: |
           set -euo pipefail
           ork up -e "$ENV_ID"
-          port=$(ork state inspect -e "$ENV_ID" -o json |
-            jq -er '.components[] | select(.name == "web") | .outputs["_meta.ports.services.web.80"]')
+          port=$(ork state inspect -e "$ENV_ID" --get web.outputs._meta.ports.services.web.80)
           echo "Preview: http://$PREVIEW_HOST:$port/checkout" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Remove the preview if it exists

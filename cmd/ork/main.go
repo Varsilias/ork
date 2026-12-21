@@ -26,7 +26,7 @@ func main() {
 	var envID string
 	var reapply bool
 	var downOptions orchestration.DownOptions
-	var stateInspectOutput string
+	var inspectOptions orchestration.StateInspectOptions
 	var initForce bool
 	var initName string
 
@@ -146,6 +146,7 @@ func main() {
 	stateInspectCmd := &cobra.Command{
 		Use:   "inspect",
 		Short: "Inspect persisted state for an environment",
+		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if err := utils.ValidateEnvID(envID); err != nil {
 				return fmt.Errorf("invalid env-id: %w", err)
@@ -160,20 +161,23 @@ func main() {
 				return err
 			}
 
+			if cmd.Flags().Changed("get") && inspectOptions.Get == "" {
+				return fmt.Errorf("--get requires <component>.outputs.<name>")
+			}
+			inspectOptions.Writer = cmd.OutOrStdout()
 			return orchestration.RunStateInspect(envID, m, logger.With(
 				logging.Field{Key: "command", Value: "state inspect"},
 				logging.Field{Key: "manifest", Value: manifestPath},
-			), params.Merge(), orchestration.StateInspectOptions{
-				Output: stateInspectOutput,
-				Writer: cmd.OutOrStdout(),
-			})
+			), params.Merge(), inspectOptions)
 		},
 	}
 	stateInspectCmd.PersistentFlags().StringVarP(&manifestPath, "file", "f", "ork.yaml", "Path to manifest")
 	stateInspectCmd.PersistentFlags().StringArrayVar(&cliParams, "param", []string{}, "Secret in key=value format (repeatable)")
 	stateInspectCmd.PersistentFlags().StringVar(&paramsFile, "params-file", "", "Path to YAML or env params file")
 	stateInspectCmd.PersistentFlags().StringVarP(&envID, "env-id", "e", "", "Environment ID")
-	stateInspectCmd.PersistentFlags().StringVarP(&stateInspectOutput, "output", "o", "table", "Output format: table or json")
+	stateInspectCmd.PersistentFlags().StringVarP(&inspectOptions.Output, "output", "o", "table", "Output format: table or json")
+	stateInspectCmd.PersistentFlags().StringVar(&inspectOptions.Get, "get", "", "Print one saved output: <component>.outputs.<name>")
+	stateInspectCmd.MarkFlagsMutuallyExclusive("get", "output")
 	_ = stateInspectCmd.MarkPersistentFlagRequired("env-id")
 	stateCmd.AddCommand(stateInspectCmd)
 
@@ -218,7 +222,7 @@ func main() {
 
 	rootCmd.AddCommand(initCmd, upCmd, downCmd, environmentsCmd, stateCmd, versionCmd)
 	if err := rootCmd.Execute(); err != nil {
-		fmt.Println(err)
+		fmt.Fprintln(rootCmd.ErrOrStderr(), err)
 		os.Exit(1)
 	}
 }

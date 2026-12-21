@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"strings"
 	"text/tabwriter"
 
 	"ork/pkg/logging"
@@ -15,6 +16,7 @@ import (
 // StateInspectOptions controls state presentation and destination.
 type StateInspectOptions struct {
 	Output string
+	Get    string
 	Writer io.Writer
 }
 
@@ -36,6 +38,9 @@ func RunStateInspect(envID string, m *manifestcore.Manifest, logger logging.Logg
 		return fmt.Errorf("failed to load state: %w", err)
 	}
 
+	if options.Get != "" {
+		return renderStateOutput(writer, currentState, options.Get)
+	}
 	switch options.Output {
 	case "", "table":
 		return renderStateInspectTable(writer, currentState)
@@ -44,6 +49,23 @@ func RunStateInspect(envID string, m *manifestcore.Manifest, logger logging.Logg
 	default:
 		return fmt.Errorf("unsupported output %q; supported outputs: table, json", options.Output)
 	}
+}
+
+func renderStateOutput(writer io.Writer, current *state.OrkState, selector string) error {
+	name, key, ok := strings.Cut(selector, ".outputs.")
+	if !ok || name == "" || key == "" {
+		return fmt.Errorf("invalid --get selector %q: expected <component>.outputs.<name>", selector)
+	}
+	component, ok := current.FindComponent(name)
+	if !ok {
+		return fmt.Errorf("component %q not found in saved state", name)
+	}
+	value, ok := component.Outputs[key]
+	if !ok {
+		return fmt.Errorf("output %q not found in saved state for component %q", key, name)
+	}
+	_, err := fmt.Fprintln(writer, value)
+	return err
 }
 
 func renderStateInspectJSON(writer io.Writer, currentState *state.OrkState) error {

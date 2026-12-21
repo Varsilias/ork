@@ -86,7 +86,7 @@ If a state document is unreadable or its project or environment ID disagrees wit
 ## state inspect
 
 ```sh
-ork state inspect --env-id <id> [--file ork.yaml] [--output table|json] [--param key=value] [--params-file path]
+ork state inspect --env-id <id> [--file ork.yaml] [--output table|json | --get <component>.outputs.<name>] [--param key=value] [--params-file path]
 ```
 
 Inspects persisted state for an environment.
@@ -94,6 +94,17 @@ Inspects persisted state for an environment.
 `--param` and `--params-file` resolve manifest inputs used by state backend authentication or configuration.
 
 The table view intentionally avoids outputs, payloads, and artifact contents.
+
+### Read a single output
+
+Use `--get` with a component output reference, without the `${...}` wrapper. The command prints the saved value followed by a newline.
+
+```sh
+ork state inspect -e pr-128 --get gateway.outputs.url
+port=$(ork state inspect -e pr-128 --get web.outputs._meta.ports.services.web.80)
+```
+
+A missing component or output returns a non-zero exit code. An empty saved value succeeds. [Sensitive outputs](/concepts/outputs/#sensitive-outputs) are unavailable because ork never saves them. Use `--get` on its own without `--output`.
 
 ## version
 

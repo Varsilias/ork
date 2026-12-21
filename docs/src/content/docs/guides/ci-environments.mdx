@@ -56,6 +56,6 @@ This example skips forks. PR code can access AWS and SSH credentials, including 
 
 <Code code={workflowFiles.preview['preview.yml']} lang="yaml" title=".github/workflows/preview.yml" />
 
-The example requires a release with `ork down --ignore-not-found`. If a reviewer removes the label and later closes the PR, the second cleanup succeeds even though the first already removed the state.
+The example requires a release with `ork state inspect --get` and `ork down --ignore-not-found`. If a reviewer removes the label and later closes the PR, the second cleanup succeeds even though the first already removed the state.
 
 New pushes leave the deployed image unchanged. Cleanup reads the PR head at the time of the event, so keep the project, state location and runners compatible.
