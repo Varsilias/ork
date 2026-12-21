@@ -11,9 +11,9 @@ ENV_ID="${ORK_SCRIPT_SMOKE_ENV_ID:-script-smoke}"
 cleanup() {
   set +e
   "$ORK_BIN" down --file "$ORK_FILE" --env-id "$ENV_ID" >/dev/null 2>&1
-  rm -rf "$REPO_ROOT/.ork/$ENV_ID"
-  rm -rf "$SCRIPT_DIR/.workdir/ork/$ENV_ID"
-  rmdir "$SCRIPT_DIR/.workdir/ork" "$SCRIPT_DIR/.workdir" >/dev/null 2>&1
+  rm -rf "$REPO_ROOT/.ork/script-smoke/$ENV_ID"
+  rm -rf "$SCRIPT_DIR/.workdir/ork/script-smoke/$ENV_ID"
+  rmdir "$SCRIPT_DIR/.workdir/ork/script-smoke" "$SCRIPT_DIR/.workdir/ork" "$SCRIPT_DIR/.workdir" >/dev/null 2>&1
   rm -rf "$TMP_DIR"
 }
 trap cleanup EXIT
@@ -26,7 +26,7 @@ go build -o "$ORK_BIN" ./cmd/ork
 echo "Running script smoke..."
 "$ORK_BIN" up --file "$ORK_FILE" --env-id "$ENV_ID"
 
-STATE_FILE="$REPO_ROOT/.ork/$ENV_ID/state.json"
+STATE_FILE="$REPO_ROOT/.ork/script-smoke/$ENV_ID/state.json"
 grep -q '"token": "abc"' "$STATE_FILE"
 grep -q '"url": "http://localhost:8080"' "$STATE_FILE"
 grep -q '"seen_token": "abc"' "$STATE_FILE"

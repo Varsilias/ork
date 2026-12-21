@@ -59,7 +59,7 @@ func RunDownWithOptions(envID string, m *manifestcore.Manifest, logger logging.L
 	if err != nil {
 		return fmt.Errorf("failed to configure state backend: %w", err)
 	}
-	stateManager := state.NewManager(envID, stateBackend)
+	stateManager := state.NewManager(state.Key{Project: m.Name, EnvID: envID}, stateBackend)
 	currentState, err := stateManager.Load()
 	if err != nil {
 		return fmt.Errorf("failed to load state: %w", err)
@@ -89,7 +89,7 @@ func RunDownWithOptions(envID string, m *manifestcore.Manifest, logger logging.L
 
 	emitter := events.NewRendererEmitter()
 	debugLogger := logger.AsDebugLogger()
-	adapterCtx := adapters.NewAdapterContext(envID, debugLogger, emitter)
+	adapterCtx := adapters.NewAdapterContext(m.Name, envID, debugLogger, emitter)
 	ctx := adapters.WithAdapterContext(context.Background(), adapterCtx)
 
 	runnerManifests := make(map[string]manifestcore.RunnerManifest)

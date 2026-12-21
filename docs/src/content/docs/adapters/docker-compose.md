@@ -63,7 +63,7 @@ Component `env` values are passed to Compose. ork also sets:
 
 | Variable | Description |
 | --- | --- |
-| `COMPOSE_PROJECT_NAME` | Stable ork-managed project name derived from environment ID and component name. |
+| `COMPOSE_PROJECT_NAME` | Stable ork-managed project name in the form `ork_<project>_<env-id>_<component>`. |
 | `ORK_ENV_ID` | Current ork environment ID. |
 | `ORK_WORKDIR` | Component workdir on the runner. |
 

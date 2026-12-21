@@ -1,7 +1,8 @@
 version: ork/1.0
 
+name: docker-compose-smoke
+
 metadata:
-  id: docker-compose-smoke
   description: Local Docker Compose smoke test
   owner:
     name: ork

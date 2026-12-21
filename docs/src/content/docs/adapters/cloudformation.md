@@ -42,7 +42,7 @@ components:
 
 | Field | Type | Default | Description |
 | --- | --- | --- | --- |
-| `stack_name` | string | `ork-<env-id>-<component>` | CloudFormation stack name. |
+| `stack_name` | string | `ork-<project>-<env-id>-<component>-<hash>` | CloudFormation stack name. The generated label is limited to 110 characters before adding the prefix and hash. |
 | `region` | string | AWS CLI default | AWS region passed with `--region` when set. |
 | `parameters` | map of strings | `{}` | Values passed to `--parameter-overrides` as `Key=Value`. |
 | `capabilities` | list of strings | `[]` | Values passed to `--capabilities`, such as `CAPABILITY_IAM`. |

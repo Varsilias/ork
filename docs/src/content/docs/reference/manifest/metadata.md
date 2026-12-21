@@ -7,7 +7,6 @@ description: Descriptive manifest metadata fields.
 
 ```yaml
 metadata:
-  id: my-env
   description: Example environment
   owner:
     name: Platform
@@ -18,7 +17,6 @@ metadata:
 
 | Field | Required | Description |
 | --- | --- | --- |
-| `id` | No | Human-readable environment identifier. The CLI `--env-id` controls the runtime environment ID. |
 | `description` | No | Short description of the environment. |
 | `owner.name` | No | Owner name. |
 | `owner.email` | No | Owner email. |

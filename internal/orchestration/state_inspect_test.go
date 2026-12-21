@@ -11,9 +11,9 @@ import (
 
 func TestRenderStateInspectTable(t *testing.T) {
 	current := &state.OrkState{
-		EnvID:      "pr-123",
-		ManifestID: "preview",
-		UpdatedAt:  "2026-05-17T12:00:00Z",
+		EnvID:     "pr-123",
+		Project:   "preview",
+		UpdatedAt: "2026-05-17T12:00:00Z",
 		Components: []state.ComponentState{
 			{
 				Name:      "db",
@@ -61,8 +61,8 @@ func TestRenderStateInspectTable(t *testing.T) {
 
 func TestRenderStateInspectJSON(t *testing.T) {
 	current := &state.OrkState{
-		EnvID:      "pr-123",
-		ManifestID: "preview",
+		EnvID:   "pr-123",
+		Project: "preview",
 	}
 
 	var out bytes.Buffer

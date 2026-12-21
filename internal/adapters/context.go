@@ -13,13 +13,14 @@ const AdapterContextKey = "__adapter.context"
 // AdapterContext carries environment-scoped paths, events, and diagnostics into
 // adapter operations without expanding the public Adapter method signatures.
 type AdapterContext struct {
+	project string
 	envID   string
 	logger  logging.DebugLogger
 	emitter events.Emitter
 }
 
 func (a AdapterContext) GetComponentWorkDirInOrkLocalWorkDir(c string) string {
-	return path.Join(".ork", a.envID, c)
+	return path.Join(".ork", a.project, a.envID, c)
 }
 
 func (a AdapterContext) EnvID() string {
@@ -27,12 +28,13 @@ func (a AdapterContext) EnvID() string {
 }
 
 func (a AdapterContext) BuildRunnerWorkDir(baseWorkDir, componentName string) string {
-	return path.Join(baseWorkDir, "ork", a.envID, componentName)
+	return path.Join(baseWorkDir, "ork", a.project, a.envID, componentName)
 }
 
 // NewAdapterContext creates context shared by adapters in one environment run.
-func NewAdapterContext(id string, logger logging.DebugLogger, emitter events.Emitter) AdapterContext {
+func NewAdapterContext(project, id string, logger logging.DebugLogger, emitter events.Emitter) AdapterContext {
 	return AdapterContext{
+		project: project,
 		envID:   id,
 		logger:  logger,
 		emitter: emitter,

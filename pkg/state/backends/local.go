@@ -50,39 +50,52 @@ func NewLocal(root string, logger logging.DebugLogger) *Local {
 	return &Local{root: root, logger: normalizeLogger(logger)}
 }
 
-// ListEnvironmentIDs ignores runner workspaces, symlinks and artifact-only directories.
-func (b *Local) ListEnvironmentIDs(ctx context.Context) ([]string, error) {
-	entries, err := os.ReadDir(b.root)
+// ListEnvironments ignores symlinks, legacy state and artifact-only directories.
+func (b *Local) ListEnvironments(ctx context.Context, project string) ([]state.Key, error) {
+	projects, err := os.ReadDir(b.root)
 	if os.IsNotExist(err) {
 		return nil, nil
 	}
 	if err != nil {
 		return nil, fmt.Errorf("failed to list local state: %w", err)
 	}
-	var ids []string
-	for _, entry := range entries {
-		if err := ctx.Err(); err != nil {
+	var keys []state.Key
+	for _, dir := range projects {
+		if !dir.IsDir() || (project != "" && dir.Name() != project) || utils.ValidateProjectName(dir.Name()) != nil {
+			continue
+		}
+		entries, err := os.ReadDir(filepath.Join(b.root, dir.Name()))
+		if err != nil {
 			return nil, err
 		}
-		if !entry.IsDir() || utils.ValidateEnvID(entry.Name()) != nil {
-			continue
-		}
-		info, err := os.Lstat(b.stateFile(entry.Name()))
-		if os.IsNotExist(err) {
-			continue
-		}
-		if err != nil {
-			return nil, fmt.Errorf("failed to check local state: %w", err)
-		}
-		if info.Mode().IsRegular() {
-			ids = append(ids, entry.Name())
+		for _, entry := range entries {
+			if err := ctx.Err(); err != nil {
+				return nil, err
+			}
+			key := state.Key{Project: dir.Name(), EnvID: entry.Name()}
+			if !entry.IsDir() || key.Validate() != nil {
+				continue
+			}
+			info, err := os.Lstat(b.stateFile(key))
+			if os.IsNotExist(err) {
+				continue
+			}
+			if err != nil {
+				return nil, fmt.Errorf("failed to check local state: %w", err)
+			}
+			if info.Mode().IsRegular() {
+				keys = append(keys, key)
+			}
 		}
 	}
-	return ids, nil
+	return keys, nil
 }
 
-func (b *Local) Load(ctx context.Context, envID string) (*state.OrkState, error) {
-	stateFile := b.stateFile(envID)
+func (b *Local) Load(ctx context.Context, env state.Key) (*state.OrkState, error) {
+	if err := env.Validate(); err != nil {
+		return nil, err
+	}
+	stateFile := b.stateFile(env)
 	b.logger.Debug("loading local state", logging.Field{Key: "path", Value: stateFile})
 	data, err := os.ReadFile(stateFile)
 	if err != nil {
@@ -97,11 +110,20 @@ func (b *Local) Load(ctx context.Context, envID string) (*state.OrkState, error)
 		return nil, fmt.Errorf("failed to parse state file: %w", err)
 	}
 
+	if err := env.Check(&orkState); err != nil {
+		return nil, err
+	}
 	return &orkState, nil
 }
 
-func (b *Local) Save(ctx context.Context, envID string, orkState *state.OrkState) error {
-	stateFile := b.stateFile(envID)
+func (b *Local) Save(ctx context.Context, env state.Key, orkState *state.OrkState) error {
+	if err := env.Validate(); err != nil {
+		return err
+	}
+	if err := env.Check(orkState); err != nil {
+		return err
+	}
+	stateFile := b.stateFile(env)
 	b.logger.Debug("saving local state", logging.Field{Key: "path", Value: stateFile})
 	stateDir := filepath.Dir(stateFile)
 	if err := os.MkdirAll(stateDir, 0755); err != nil {
@@ -120,8 +142,11 @@ func (b *Local) Save(ctx context.Context, envID string, orkState *state.OrkState
 	return nil
 }
 
-func (b *Local) Exists(ctx context.Context, envID string) (bool, error) {
-	_, err := os.Stat(b.stateFile(envID))
+func (b *Local) Exists(ctx context.Context, env state.Key) (bool, error) {
+	if err := env.Validate(); err != nil {
+		return false, err
+	}
+	_, err := os.Stat(b.stateFile(env))
 	if err == nil {
 		return true, nil
 	}
@@ -131,8 +156,11 @@ func (b *Local) Exists(ctx context.Context, envID string) (bool, error) {
 	return false, err
 }
 
-func (b *Local) Delete(ctx context.Context, envID string) error {
-	envDir := b.envDir(envID)
+func (b *Local) Delete(ctx context.Context, env state.Key) error {
+	if err := env.Validate(); err != nil {
+		return err
+	}
+	envDir := b.envDir(env)
 	b.logger.Debug("deleting local state environment", logging.Field{Key: "path", Value: envDir})
 	if err := os.RemoveAll(envDir); err != nil {
 		return fmt.Errorf("failed to delete state environment: %w", err)
@@ -140,8 +168,11 @@ func (b *Local) Delete(ctx context.Context, envID string) error {
 	return nil
 }
 
-func (b *Local) SaveArtifact(ctx context.Context, envID string, componentName string, artifact state.Artifact, sourcePath string) error {
-	destination, err := b.artifactFile(envID, componentName, artifact)
+func (b *Local) SaveArtifact(ctx context.Context, env state.Key, componentName string, artifact state.Artifact, sourcePath string) error {
+	if err := env.Validate(); err != nil {
+		return err
+	}
+	destination, err := b.artifactFile(env, componentName, artifact)
 	if err != nil {
 		return err
 	}
@@ -149,8 +180,11 @@ func (b *Local) SaveArtifact(ctx context.Context, envID string, componentName st
 	return copyLocalFile(sourcePath, destination, 0600)
 }
 
-func (b *Local) RestoreArtifact(ctx context.Context, envID string, componentName string, artifact state.Artifact, destinationPath string) error {
-	source, err := b.artifactFile(envID, componentName, artifact)
+func (b *Local) RestoreArtifact(ctx context.Context, env state.Key, componentName string, artifact state.Artifact, destinationPath string) error {
+	if err := env.Validate(); err != nil {
+		return err
+	}
+	source, err := b.artifactFile(env, componentName, artifact)
 	if err != nil {
 		return err
 	}
@@ -158,8 +192,11 @@ func (b *Local) RestoreArtifact(ctx context.Context, envID string, componentName
 	return copyLocalFile(source, destinationPath, 0600)
 }
 
-func (b *Local) ArtifactExists(ctx context.Context, envID string, componentName string, artifact state.Artifact) (bool, error) {
-	artifactFile, err := b.artifactFile(envID, componentName, artifact)
+func (b *Local) ArtifactExists(ctx context.Context, env state.Key, componentName string, artifact state.Artifact) (bool, error) {
+	if err := env.Validate(); err != nil {
+		return false, err
+	}
+	artifactFile, err := b.artifactFile(env, componentName, artifact)
 	if err != nil {
 		return false, err
 	}
@@ -173,20 +210,20 @@ func (b *Local) ArtifactExists(ctx context.Context, envID string, componentName 
 	return false, err
 }
 
-func (b *Local) stateFile(envID string) string {
-	return filepath.Join(b.envDir(envID), "state.json")
+func (b *Local) stateFile(env state.Key) string {
+	return filepath.Join(b.envDir(env), "state.json")
 }
 
-func (b *Local) artifactFile(envID string, componentName string, artifact state.Artifact) (string, error) {
+func (b *Local) artifactFile(env state.Key, componentName string, artifact state.Artifact) (string, error) {
 	artifactPath, err := state.CleanArtifactPath(artifact.Path)
 	if err != nil {
 		return "", err
 	}
-	return filepath.Join(b.envDir(envID), "artifacts", componentName, filepath.FromSlash(artifactPath)), nil
+	return filepath.Join(b.envDir(env), "artifacts", componentName, filepath.FromSlash(artifactPath)), nil
 }
 
-func (b *Local) envDir(envID string) string {
-	return filepath.Join(b.root, envID)
+func (b *Local) envDir(env state.Key) string {
+	return filepath.Join(b.root, env.Project, env.EnvID)
 }
 
 func copyLocalFile(source, destination string, mode os.FileMode) error {

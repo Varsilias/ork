@@ -256,10 +256,10 @@ func TestS3CompatibleEndpointReceivesPathStyleRequest(t *testing.T) {
 	}, cfg)
 	backend := NewS3(client, cfg, &logging.NoopDebugLogger{})
 
-	if err := backend.Save(context.Background(), "pr-123", &state.OrkState{}); err != nil {
+	if err := backend.Save(context.Background(), state.Key{Project: "shop", EnvID: "pr-123"}, &state.OrkState{Project: "shop", EnvID: "pr-123"}); err != nil {
 		t.Fatalf("save through compatible endpoint failed: %v", err)
 	}
-	if gotPath != "/ork-state/previews/pr-123/state.json" {
+	if gotPath != "/ork-state/previews/shop/pr-123/state.json" {
 		t.Fatalf("request path = %q, want path-style bucket and state key", gotPath)
 	}
 	if gotAuthorization == "" {
@@ -273,15 +273,15 @@ func TestS3KeyLayout(t *testing.T) {
 		Prefix: "/previews/",
 	}, &logging.NoopDebugLogger{})
 
-	if got := backend.stateKey("pr-123"); got != "previews/pr-123/state.json" {
+	if got := backend.stateKey(state.Key{Project: "shop", EnvID: "pr-123"}); got != "previews/shop/pr-123/state.json" {
 		t.Fatalf("unexpected state key %q", got)
 	}
 
-	key, err := backend.artifactKey("pr-123", "tf", state.Artifact{Path: "nested/terraform.tfstate"})
+	key, err := backend.artifactKey(state.Key{Project: "shop", EnvID: "pr-123"}, "tf", state.Artifact{Path: "nested/terraform.tfstate"})
 	if err != nil {
 		t.Fatalf("expected nil error, got %v", err)
 	}
-	if key != "previews/pr-123/artifacts/tf/nested/terraform.tfstate" {
+	if key != "previews/shop/pr-123/artifacts/tf/nested/terraform.tfstate" {
 		t.Fatalf("unexpected artifact key %q", key)
 	}
 }
@@ -291,8 +291,8 @@ func TestS3DeleteRemovesEnvironmentPrefix(t *testing.T) {
 		listPages: []*s3.ListObjectsV2Output{
 			{
 				Contents: []types.Object{
-					{Key: aws.String("previews/pr-123/state.json")},
-					{Key: aws.String("previews/pr-123/artifacts/tf/terraform.tfstate")},
+					{Key: aws.String("previews/shop/pr-123/state.json")},
+					{Key: aws.String("previews/shop/pr-123/artifacts/tf/terraform.tfstate")},
 				},
 			},
 		},
@@ -302,19 +302,19 @@ func TestS3DeleteRemovesEnvironmentPrefix(t *testing.T) {
 		Prefix: "previews",
 	}, &logging.NoopDebugLogger{})
 
-	if err := backend.Delete(context.Background(), "pr-123"); err != nil {
+	if err := backend.Delete(context.Background(), state.Key{Project: "shop", EnvID: "pr-123"}); err != nil {
 		t.Fatalf("delete failed: %v", err)
 	}
 
-	if client.listPrefix != "previews/pr-123/" {
-		t.Fatalf("list prefix = %q, want %q", client.listPrefix, "previews/pr-123/")
+	if client.listPrefix != "previews/shop/pr-123/" {
+		t.Fatalf("list prefix = %q, want %q", client.listPrefix, "previews/shop/pr-123/")
 	}
 	if len(client.deletedKeys) != 2 {
 		t.Fatalf("deleted keys = %v, want 2 keys", client.deletedKeys)
 	}
 	want := map[string]bool{
-		"previews/pr-123/state.json":                     true,
-		"previews/pr-123/artifacts/tf/terraform.tfstate": true,
+		"previews/shop/pr-123/state.json":                     true,
+		"previews/shop/pr-123/artifacts/tf/terraform.tfstate": true,
 	}
 	for _, key := range client.deletedKeys {
 		if !want[key] {
@@ -358,28 +358,28 @@ func (c *deleteRecordingS3Client) DeleteObjects(ctx context.Context, params *s3.
 	return &s3.DeleteObjectsOutput{}, nil
 }
 
-func TestS3ListEnvironmentIDs(t *testing.T) {
+func TestS3ListEnvironments(t *testing.T) {
 	for _, prefix := range []string{"", "team/previews/"} {
 		client := &deleteRecordingS3Client{listPages: []*s3.ListObjectsV2Output{
 			{
 				Contents: []types.Object{
-					{Key: aws.String(prefix + "pr-123/state.json")},
-					{Key: aws.String(prefix + "pr-123/artifacts/db/state.json")},
-					{Key: aws.String(prefix + "pr-234/state.json.bak")},
+					{Key: aws.String(prefix + "shop/pr-123/state.json")},
+					{Key: aws.String(prefix + "shop/pr-123/artifacts/db/state.json")},
+					{Key: aws.String(prefix + "shop/pr-234/state.json.bak")},
 					{Key: aws.String(prefix + "nested/pr-345/state.json")},
-					{Key: aws.String(prefix + "bad_id/state.json")},
+					{Key: aws.String(prefix + "shop/bad_id/state.json")},
 				},
 				IsTruncated: aws.Bool(true), NextContinuationToken: aws.String("page2"),
 			},
-			{Contents: []types.Object{{Key: aws.String(prefix + "pr-456/state.json")}}},
+			{Contents: []types.Object{{Key: aws.String(prefix + "shop/pr-456/state.json")}}},
 		}}
 		backend := NewS3(client, S3Config{Bucket: "test", Prefix: prefix}, nil)
-		ids, err := backend.ListEnvironmentIDs(t.Context())
-		if err != nil || len(ids) != 2 || ids[0] != "pr-123" || ids[1] != "pr-456" {
+		ids, err := backend.ListEnvironments(t.Context(), "shop")
+		if err != nil || len(ids) != 2 || ids[0].EnvID != "pr-123" || ids[1].EnvID != "pr-456" {
 			t.Fatalf("got %v, %v", ids, err)
 		}
-		if client.listPrefix != prefix {
-			t.Fatalf("listed prefix %q, want %q", client.listPrefix, prefix)
+		if client.listPrefix != prefix+"shop/" {
+			t.Fatalf("listed prefix %q, want %q", client.listPrefix, prefix+"shop/")
 		}
 	}
 }

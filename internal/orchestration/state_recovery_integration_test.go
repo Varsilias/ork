@@ -192,7 +192,7 @@ func TestRunUpBlocksOnFailedDestroyStage(t *testing.T) {
 		Name:    "setup",
 		Type:    "script",
 		Runner:  state.RunnerRef{Name: "local", Type: runners.RunnerTypeLocal},
-		WorkDir: filepath.Join(workRoot, "ork", envID, "setup"),
+		WorkDir: filepath.Join(workRoot, "ork", "test", envID, "setup"),
 		Status:  state.StatusFailed,
 		Stage:   state.StageDestroy,
 	})
@@ -274,7 +274,7 @@ func TestRunDownForceSkipsFailedDestroyAndDeletesState(t *testing.T) {
 		Name:    "cleanup",
 		Type:    "script",
 		Runner:  state.RunnerRef{Name: "local", Type: runners.RunnerTypeLocal},
-		WorkDir: filepath.Join(workRoot, "ork", envID, "cleanup"),
+		WorkDir: filepath.Join(workRoot, "ork", "test", envID, "cleanup"),
 		DestroyHooks: state.DestroyHooks{
 			PreDestroy: []manifestcore.Hook{{Command: `echo forced > "$MARKER_FILE"`}},
 		},
@@ -363,9 +363,9 @@ func TestRunDownUsesStoredDestroyHooksAndResolvedManifestEnv(t *testing.T) {
 
 func testManifest(stateRoot string, components ...manifestcore.Component) *manifestcore.Manifest {
 	return &manifestcore.Manifest{
+		Name:    "test",
 		Version: "v0alpha1",
 		Metadata: manifestcore.Metadata{
-			ID: "test",
 			Owner: manifestcore.Owner{
 				Name:  "test",
 				Email: "test@example.com",
@@ -390,7 +390,7 @@ func testManifest(stateRoot string, components ...manifestcore.Component) *manif
 func loadComponentState(t *testing.T, stateRoot string, envID string, componentName string) state.ComponentState {
 	t.Helper()
 	backend := statebackends.NewLocal(stateRoot, &logging.NoopDebugLogger{})
-	manager := state.NewManager(envID, backend)
+	manager := state.NewManager(state.Key{Project: "test", EnvID: envID}, backend)
 	current, err := manager.Load()
 	if err != nil {
 		t.Fatalf("failed to load state: %v", err)
@@ -405,7 +405,7 @@ func loadComponentState(t *testing.T, stateRoot string, envID string, componentN
 func saveState(t *testing.T, stateRoot string, envID string, current *state.OrkState) {
 	t.Helper()
 	backend := statebackends.NewLocal(stateRoot, &logging.NoopDebugLogger{})
-	manager := state.NewManager(envID, backend)
+	manager := state.NewManager(state.Key{Project: "test", EnvID: envID}, backend)
 	if err := manager.Save(current); err != nil {
 		t.Fatalf("failed to save state: %v", err)
 	}
@@ -414,7 +414,7 @@ func saveState(t *testing.T, stateRoot string, envID string, current *state.OrkS
 func assertStateDeleted(t *testing.T, stateRoot string, envID string) {
 	t.Helper()
 	backend := statebackends.NewLocal(stateRoot, &logging.NoopDebugLogger{})
-	manager := state.NewManager(envID, backend)
+	manager := state.NewManager(state.Key{Project: "test", EnvID: envID}, backend)
 	exists, err := manager.Exists(context.Background())
 	if err != nil {
 		t.Fatalf("failed to check state existence: %v", err)
@@ -433,5 +433,46 @@ func assertLineCount(t *testing.T, path string, want int) {
 	got := strings.Count(strings.TrimSpace(string(data)), "\n") + 1
 	if got != want {
 		t.Fatalf("line count = %d, want %d; content:\n%s", got, want, data)
+	}
+}
+
+func TestSameEnvironmentInTwoProjects(t *testing.T) {
+	root, work := t.TempDir(), t.TempDir()
+	backend := statebackends.NewLocal(root, nil)
+	const id = "pr-123"
+	m := testManifest(root, manifestcore.Component{
+		Name: "setup", Type: "script", Runner: "local", WorkDir: work,
+		Source: manifestcore.ComponentSource{Embedded: "exit 0\n"},
+	})
+	for _, project := range []string{"shop", "billing"} {
+		m.Name = project
+		if err := RunUp(id, m, testLogger{}, nil); err != nil {
+			t.Fatal(err)
+		}
+		current, err := backend.Load(t.Context(), state.Key{Project: project, EnvID: id})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, want := current.Components[0].WorkDir, filepath.Join(work, "ork", project, id, "setup"); got != want {
+			t.Fatalf("workdir %q, want %q", got, want)
+		}
+	}
+	keys, err := backend.ListEnvironments(t.Context(), "")
+	if err != nil || len(keys) != 2 || keys[0].Project != "billing" || keys[1].Project != "shop" {
+		t.Fatalf("all projects: %v, %v", keys, err)
+	}
+	m.Name = "shop"
+	if err := RunDown(id, m, testLogger{}, nil); err != nil {
+		t.Fatal(err)
+	}
+	if exists, err := backend.Exists(t.Context(), state.Key{Project: "shop", EnvID: id}); err != nil || exists {
+		t.Fatalf("shop still present: %v, %v", exists, err)
+	}
+	m.Name = "billing"
+	if _, err := backend.Load(t.Context(), state.Key{Project: "billing", EnvID: id}); err != nil {
+		t.Fatal(err)
+	}
+	if err := RunDown(id, m, testLogger{}, nil); err != nil {
+		t.Fatal(err)
 	}
 }

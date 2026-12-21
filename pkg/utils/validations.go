@@ -5,6 +5,15 @@ import (
 	"regexp"
 )
 
+var projectNameRegex = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$`)
+
+func ValidateProjectName(name string) error {
+	if !projectNameRegex.MatchString(name) {
+		return fmt.Errorf("invalid project name %q: use 1-63 lowercase letters, digits or internal hyphens", name)
+	}
+	return nil
+}
+
 var envIDRegex = regexp.MustCompile(`^[a-z][a-z0-9-]{1,61}[a-z0-9]$`)
 
 // ValidateEnvID rejects identifiers that are unsafe for state keys, paths, and

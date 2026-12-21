@@ -31,22 +31,22 @@ The factory only dispatches to a backend implementation. Each backend owns its o
 Backends should preserve this logical layout:
 
 ```text
-<root-or-prefix>/<env-id>/state.json
-<root-or-prefix>/<env-id>/artifacts/<component-name>/<artifact-path>
+<root-or-prefix>/<project>/<env-id>/state.json
+<root-or-prefix>/<project>/<env-id>/artifacts/<component-name>/<artifact-path>
 ```
 
 For local:
 
 ```text
-.ork/pr-123/state.json
-.ork/pr-123/artifacts/tf/terraform.tfstate
+.ork/shop/pr-123/state.json
+.ork/shop/pr-123/artifacts/tf/terraform.tfstate
 ```
 
 For S3:
 
 ```text
-s3://my-ork-state/previews/pr-123/state.json
-s3://my-ork-state/previews/pr-123/artifacts/tf/terraform.tfstate
+s3://my-ork-state/previews/shop/pr-123/state.json
+s3://my-ork-state/previews/shop/pr-123/artifacts/tf/terraform.tfstate
 ```
 
 ## Write ordering
@@ -154,7 +154,7 @@ S3 state buckets should be private. Because artifacts may contain Terraform stat
 
 Destroy marks components as destroyed and saves the state document as it progresses, so an interrupted teardown can be retried.
 
-After every component and post-destroy hook succeeds, `ork down` deletes the whole environment state bundle. For the local backend this removes `<root>/<env-id>`, including `state.json` and `artifacts/`. For S3 this deletes every object under `<prefix>/<env-id>/`.
+After every component and post-destroy hook succeeds, `ork down` deletes the whole environment state bundle. For the local backend this removes `<root>/<project>/<env-id>`, including `state.json` and `artifacts/`. For S3 this deletes every object under `<prefix>/<project>/<env-id>/`.
 
 If teardown fails before completion, ork keeps the state bundle so the next `ork down` can retry cleanup with the last captured state and artifacts.
 
@@ -162,7 +162,7 @@ If teardown fails before completion, ork keeps the state bundle so the next `ork
 
 The current backend interface does not implement locking or optimistic revisions.
 
-This is acceptable for the first local and S3 implementation, but CI can run concurrent jobs for the same `env-id`. Before we rely on object-store state heavily, we should add one of:
+This is acceptable for the first local and S3 implementation, but CI can run concurrent jobs for the same project and environment ID. Before we rely on object-store state heavily, we should add one of:
 
 - optimistic revisions, where save checks an expected generation
 - lock objects with expiry

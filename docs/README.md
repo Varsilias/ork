@@ -6,10 +6,11 @@ This is the public documentation site for ork, built with Astro Starlight.
 
 ## Development
 
-Use Node.js 22.12.0 or newer. CI uses 22.12.0.
+Local development and CI use the Node.js version in [`.nvmrc`](.nvmrc). From the `docs` directory, run the following with nvm installed.
 
 ```sh
-npm install
+nvm install
+npm ci
 npm run dev
 ```
 

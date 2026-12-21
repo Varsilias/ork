@@ -19,16 +19,16 @@ cleanup() {
   set +e
   "$ORK_BIN" down --file "$ORK_FILE" --env-id "$ENV_ONE" >/dev/null 2>&1
   "$ORK_BIN" down --file "$ORK_FILE" --env-id "$ENV_TWO" >/dev/null 2>&1
-  rm -rf "$REPO_ROOT/.ork/$ENV_ONE" "$REPO_ROOT/.ork/$ENV_TWO"
-  rm -rf "$SCRIPT_DIR/.workdir/ork/$ENV_ONE" "$SCRIPT_DIR/.workdir/ork/$ENV_TWO"
-  rmdir "$SCRIPT_DIR/.workdir/ork" "$SCRIPT_DIR/.workdir" >/dev/null 2>&1
+  rm -rf "$REPO_ROOT/.ork/docker-compose-smoke/$ENV_ONE" "$REPO_ROOT/.ork/docker-compose-smoke/$ENV_TWO"
+  rm -rf "$SCRIPT_DIR/.workdir/ork/docker-compose-smoke/$ENV_ONE" "$SCRIPT_DIR/.workdir/ork/docker-compose-smoke/$ENV_TWO"
+  rmdir "$SCRIPT_DIR/.workdir/ork/docker-compose-smoke" "$SCRIPT_DIR/.workdir/ork" "$SCRIPT_DIR/.workdir" >/dev/null 2>&1
   rm -rf "$TMP_DIR"
 }
 trap cleanup EXIT
 
 project_name() {
   local env_id="$1"
-  printf "ork_%s_%s" "$env_id" "$COMPONENT"
+  printf "ork_docker-compose-smoke_%s_%s" "$env_id" "$COMPONENT"
 }
 
 service_url() {

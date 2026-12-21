@@ -157,8 +157,8 @@ func (d *DockerComposeAdapter) Apply(ctx context.Context, c *manifestcore.Compon
 		execCommand = append(execCommand, "-f", cfp)
 	}
 
-	projectName := composeProjectName(aCtx.envID, c.Name)
-	composeEnv := buildOrkManagedComposeEnv(c.Env, aCtx.envID, path.Dir(workDir), c.Name)
+	projectName := composeProjectName(aCtx.project, aCtx.envID, c.Name)
+	composeEnv := buildOrkManagedComposeEnv(c.Env, aCtx.envID, projectName)
 	cmd := append(execCommand, "-p", projectName, "up", "-d", "--build")
 
 	execRes, err := t.Exec(ctx, runners.ExecCommand{
@@ -186,8 +186,8 @@ func (d *DockerComposeAdapter) Apply(ctx context.Context, c *manifestcore.Compon
 	composeState := DockerComposeState{
 		Command:      d.composeCommand(cfg),
 		ComposeFiles: composeFiles,
-		Env:          buildOrkManagedComposeEnv(nil, aCtx.envID, path.Dir(workDir), c.Name),
-		ProjectName:  composeProjectName(aCtx.envID, c.Name),
+		Env:          buildOrkManagedComposeEnv(nil, aCtx.envID, projectName),
+		ProjectName:  projectName,
 		WorkDir:      workDir,
 	}
 	stateData, err := state.NewComponentStateData(workDir, composeState)
@@ -324,15 +324,14 @@ type composePortBinding struct {
 func buildOrkManagedComposeEnv(
 	base map[string]string,
 	envID string,
-	workDir string,
-	componentName string,
+	projectName string,
 ) map[string]string {
 	env := make(map[string]string)
 	for key, value := range base {
 		env[key] = value
 	}
 
-	env["COMPOSE_PROJECT_NAME"] = composeProjectName(envID, componentName)
+	env["COMPOSE_PROJECT_NAME"] = projectName
 	env["ORK_ENV_ID"] = envID
 	return env
 }
@@ -498,6 +497,6 @@ func sortedMapKeys(values map[string]struct{}) []string {
 	return keys
 }
 
-func composeProjectName(envID, componentName string) string {
-	return fmt.Sprintf("ork_%s_%s", envID, componentName)
+func composeProjectName(project, envID, componentName string) string {
+	return fmt.Sprintf("ork_%s_%s_%s", project, envID, componentName)
 }

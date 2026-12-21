@@ -10,9 +10,12 @@ ORK_BIN="$TMP_DIR/ork"
 ENV_ID="${ORK_CLOUDFORMATION_SMOKE_ENV:-cf-smoke-one}"
 REGION="${ORK_CLOUDFORMATION_SMOKE_REGION:-us-east-1}"
 COMPONENT="cf"
-STACK_NAME="ork-$ENV_ID-$COMPONENT"
+IDENTITY="cloudformation-smoke/$ENV_ID/$COMPONENT"
+LABEL="${IDENTITY//\//-}"
+SUFFIX="$(printf '%s' "$IDENTITY" | shasum -a 256 | cut -c1-12)"
+STACK_NAME="ork-${LABEL:0:110}-$SUFFIX"
 PARAMETER_NAME="/ork/smoke/$STACK_NAME"
-STATE_FILE="$REPO_ROOT/.ork/$ENV_ID/state.json"
+STATE_FILE="$REPO_ROOT/.ork/cloudformation-smoke/$ENV_ID/state.json"
 
 export AWS_REGION="$REGION"
 export AWS_DEFAULT_REGION="$REGION"
@@ -22,12 +25,12 @@ cleanup() {
   "$ORK_BIN" down --file "$ORK_FILE" --env-id "$ENV_ID" >/dev/null 2>&1
   aws cloudformation delete-stack --stack-name "$STACK_NAME" --region "$REGION" >/dev/null 2>&1
   aws cloudformation wait stack-delete-complete --stack-name "$STACK_NAME" --region "$REGION" >/dev/null 2>&1
-  rm -rf "$REPO_ROOT/.ork/$ENV_ID"
-  rm -rf "$SCRIPT_DIR/.workdir/ork/$ENV_ID"
-  rmdir "$SCRIPT_DIR/.workdir/ork" "$SCRIPT_DIR/.workdir" >/dev/null 2>&1
+  rm -rf "$REPO_ROOT/.ork/cloudformation-smoke/$ENV_ID"
+  rm -rf "$SCRIPT_DIR/.workdir/ork/cloudformation-smoke/$ENV_ID"
+  rmdir "$SCRIPT_DIR/.workdir/ork/cloudformation-smoke" "$SCRIPT_DIR/.workdir/ork" "$SCRIPT_DIR/.workdir" >/dev/null 2>&1
   rm -rf "$TMP_DIR"
 }
-trap cleanup EXIT
+trap 'rm -rf "$TMP_DIR"' EXIT
 
 if [[ "${ORK_RUN_AWS_SMOKE:-}" != "1" ]]; then
   echo "Skipping CloudFormation smoke test."
@@ -50,6 +53,7 @@ cd "$REPO_ROOT"
 echo "Building ork CLI..."
 go build -o "$ORK_BIN" ./cmd/ork
 
+trap cleanup EXIT
 echo "Starting $ENV_ID in $REGION..."
 "$ORK_BIN" up --file "$ORK_FILE" --env-id "$ENV_ID"
 

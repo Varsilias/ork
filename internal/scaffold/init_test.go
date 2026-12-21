@@ -11,7 +11,7 @@ func TestRunInitWritesStarterManifest(t *testing.T) {
 	dir := t.TempDir()
 	manifestPath := filepath.Join(dir, "ork.yaml")
 
-	if err := RunInit(InitOptions{Path: manifestPath, ID: "demo"}); err != nil {
+	if err := RunInit(InitOptions{Path: manifestPath, Name: "demo"}); err != nil {
 		t.Fatalf("RunInit failed: %v", err)
 	}
 
@@ -22,7 +22,7 @@ func TestRunInitWritesStarterManifest(t *testing.T) {
 	content := string(data)
 	for _, expected := range []string{
 		"version: ork/1.0",
-		"id: demo",
+		`name: "demo"`,
 		"type: local",
 		"type: script",
 		`echo "message=hello from ork" >> "$ORK_OUTPUT_ENV"`,
@@ -33,11 +33,9 @@ func TestRunInitWritesStarterManifest(t *testing.T) {
 	}
 }
 
-func TestRunInitSanitizesExplicitID(t *testing.T) {
-	dir := t.TempDir()
-	manifestPath := filepath.Join(dir, "ork.yaml")
-
-	if err := RunInit(InitOptions{Path: manifestPath, ID: "My App!"}); err != nil {
+func TestRunInitDefaultsToManifestDirectory(t *testing.T) {
+	manifestPath := filepath.Join(t.TempDir(), "My App!", "ork.yaml")
+	if err := RunInit(InitOptions{Path: manifestPath}); err != nil {
 		t.Fatalf("RunInit failed: %v", err)
 	}
 
@@ -45,8 +43,8 @@ func TestRunInitSanitizesExplicitID(t *testing.T) {
 	if err != nil {
 		t.Fatalf("failed to read manifest: %v", err)
 	}
-	if !strings.Contains(string(data), "id: my-app") {
-		t.Fatalf("manifest did not sanitize id:\n%s", data)
+	if !strings.Contains(string(data), `name: "my-app"`) {
+		t.Fatalf("manifest did not infer project name:\n%s", data)
 	}
 }
 
@@ -57,7 +55,7 @@ func TestRunInitRefusesOverwriteWithoutForce(t *testing.T) {
 		t.Fatalf("failed to seed manifest: %v", err)
 	}
 
-	err := RunInit(InitOptions{Path: manifestPath, ID: "demo"})
+	err := RunInit(InitOptions{Path: manifestPath, Name: "demo"})
 	if err == nil {
 		t.Fatal("expected overwrite error")
 	}
@@ -78,7 +76,7 @@ func TestRunInitOverwritesWithForce(t *testing.T) {
 		t.Fatalf("failed to seed manifest: %v", err)
 	}
 
-	if err := RunInit(InitOptions{Path: manifestPath, ID: "demo", Force: true}); err != nil {
+	if err := RunInit(InitOptions{Path: manifestPath, Name: "demo", Force: true}); err != nil {
 		t.Fatalf("RunInit failed: %v", err)
 	}
 
@@ -86,22 +84,7 @@ func TestRunInitOverwritesWithForce(t *testing.T) {
 	if err != nil {
 		t.Fatalf("failed to read manifest: %v", err)
 	}
-	if !strings.Contains(string(data), "id: demo") {
+	if !strings.Contains(string(data), `name: "demo"`) {
 		t.Fatalf("manifest was not overwritten with starter content:\n%s", data)
-	}
-}
-
-func TestSanitizeManifestID(t *testing.T) {
-	tests := map[string]string{
-		"My App":      "my-app",
-		"@personal":   "personal",
-		"ork_demo--x": "ork-demo-x",
-		"!!!":         "ork-demo",
-	}
-
-	for input, expected := range tests {
-		if got := sanitizeManifestID(input); got != expected {
-			t.Fatalf("sanitizeManifestID(%q) = %q, want %q", input, got, expected)
-		}
 	}
 }

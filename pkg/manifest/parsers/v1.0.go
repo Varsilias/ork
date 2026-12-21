@@ -1,13 +1,18 @@
 package manifestparsers
 
 import (
-	"gopkg.in/yaml.v3"
+	"fmt"
+	"strings"
+
 	manifestcore "ork/pkg/manifest/core"
+
+	"gopkg.in/yaml.v3"
 )
 
 // V1Manifest mirrors the map-keyed component shape of ork/1.0 before conversion
 // to the canonical component slice.
 type V1Manifest struct {
+	Name       string                                 `yaml:"name"`
 	Version    string                                 `yaml:"version"`
 	Inputs     map[string]manifestcore.Input          `yaml:"inputs,omitempty"`
 	Metadata   manifestcore.Metadata                  `yaml:"metadata,omitempty"`
@@ -28,12 +33,16 @@ func (p *V1Parser) Parse(data []byte) (*manifestcore.Manifest, error) {
 
 	components := make([]manifestcore.Component, 0, len(m.Components))
 	for n, c := range m.Components {
+		if n == "" || n == "." || n == ".." || strings.ContainsAny(n, `/\`) {
+			return nil, fmt.Errorf("invalid component name %q: expected a single path segment", n)
+		}
 		c.Name = n
 		components = append(components, c)
 	}
 
 	return &manifestcore.Manifest{
 		Version:    m.Version,
+		Name:       m.Name,
 		Inputs:     m.Inputs,
 		Metadata:   m.Metadata,
 		State:      m.State,

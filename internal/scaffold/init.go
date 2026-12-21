@@ -6,9 +6,9 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"strings"
 	"text/template"
-	"unicode"
+
+	"ork/pkg/manifest"
 )
 
 //go:embed templates/starter.ork.yaml
@@ -17,7 +17,7 @@ var templatesFS embed.FS
 // InitOptions controls starter-manifest creation.
 type InitOptions struct {
 	Path  string
-	ID    string
+	Name  string
 	Force bool
 }
 
@@ -26,10 +26,9 @@ func RunInit(options InitOptions) error {
 	if options.Path == "" {
 		options.Path = "ork.yaml"
 	}
-	if options.ID == "" {
-		options.ID = inferManifestID()
-	} else {
-		options.ID = sanitizeManifestID(options.ID)
+	name, err := manifest.ProjectName(options.Path, options.Name)
+	if err != nil {
+		return err
 	}
 
 	if !options.Force {
@@ -44,11 +43,11 @@ func RunInit(options InitOptions) error {
 		return fmt.Errorf("failed to create manifest directory: %w", err)
 	}
 
-	manifest, err := starterManifest(options.ID)
+	content, err := starterManifest(name)
 	if err != nil {
 		return err
 	}
-	if err := os.WriteFile(options.Path, manifest, 0644); err != nil {
+	if err := os.WriteFile(options.Path, content, 0644); err != nil {
 		return fmt.Errorf("failed to write %s: %w", options.Path, err)
 	}
 	return nil
@@ -61,37 +60,7 @@ func normalizeInitPath(path string) string {
 	return path
 }
 
-func inferManifestID() string {
-	wd, err := os.Getwd()
-	if err != nil {
-		return "ork-demo"
-	}
-	return sanitizeManifestID(filepath.Base(wd))
-}
-
-func sanitizeManifestID(value string) string {
-	value = strings.ToLower(value)
-	var out strings.Builder
-	lastDash := false
-	for _, r := range value {
-		if unicode.IsLetter(r) || unicode.IsDigit(r) {
-			out.WriteRune(r)
-			lastDash = false
-			continue
-		}
-		if !lastDash {
-			out.WriteRune('-')
-			lastDash = true
-		}
-	}
-	result := strings.Trim(out.String(), "-")
-	if result == "" {
-		return "ork-demo"
-	}
-	return result
-}
-
-func starterManifest(id string) ([]byte, error) {
+func starterManifest(name string) ([]byte, error) {
 	data, err := templatesFS.ReadFile("templates/starter.ork.yaml")
 	if err != nil {
 		return nil, fmt.Errorf("failed to read starter manifest template: %w", err)
@@ -103,7 +72,7 @@ func starterManifest(id string) ([]byte, error) {
 	}
 
 	var out bytes.Buffer
-	if err := tmpl.Execute(&out, map[string]string{"ID": id}); err != nil {
+	if err := tmpl.Execute(&out, map[string]string{"Name": name}); err != nil {
 		return nil, fmt.Errorf("failed to render starter manifest template: %w", err)
 	}
 	return out.Bytes(), nil
