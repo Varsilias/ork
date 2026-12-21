@@ -3,7 +3,7 @@ title: Agent skills
 description: Install ork skills in your repository and ask a coding agent to migrate a workflow, inspect a preview or run tests in a fresh environment.
 ---
 
-If your team already uses Compose, scripts or Terraform, start with **`ork-migrate`** to turn that workflow into an `ork.yaml`. If you already have a manifest, use **`ork`** to work with its environments.
+Give your coding agent the context it needs to adopt ork, start environments, discover services and clean up after a task.
 
 ## Install in your repository
 
@@ -13,14 +13,23 @@ From the repository root, run the [skills CLI](https://github.com/vercel-labs/sk
 npx skills add orkhq/ork
 ```
 
-If prompted, select your coding agent and choose project scope. For Codex, the two skills live in `.agents/skills/ork-migrate/` and `.agents/skills/ork/`. To install just one, choose the corresponding command below.
+If prompted, select your coding agent and choose project scope. Run `npx skills list` to check the installation.
+
+| I want to… | Use |
+| --- | --- |
+| Bring an existing workflow into ork | `$ork-migrate` |
+| Assess whether my stack can run in parallel | `$ork-migrate` |
+| Start an environment for a coding task | `$ork` |
+| Discover endpoints or investigate a failed run | `$ork` |
+
+To install just one skill, run the corresponding command.
 
 ```sh
 npx skills add orkhq/ork --skill ork-migrate
 npx skills add orkhq/ork --skill ork
 ```
 
-Run `npx skills list` to check the installation. The skills provide instructions for your agent. To start an environment, [install the ork CLI](/getting-started/installation/) and the tools your workflow uses, such as Docker Compose.
+For Codex, the skills live under `.agents/skills/`. To start an environment, [install the ork CLI](/getting-started/installation/) and the tools your workflow uses, such as Docker Compose.
 
 ## Adopt an existing workflow with `$ork-migrate`
 

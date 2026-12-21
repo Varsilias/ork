@@ -7,12 +7,11 @@ type Component = [runner: 'local' | 'vm', name: string, adapter: 'script' | 'doc
 type Workflow = {
   title: string;
   heading: string;
-  description: string;
   id: string;
+  json?: boolean;
   guide: string;
   components: Component[];
   slug: keyof typeof workflowFiles;
-  owner: string;
   steps: [string, string][];
   scenario: string;
   needs: string;
@@ -23,13 +22,13 @@ const build: Component = ['local', 'build', 'script', 'outputs:\n  - name: tag\n
 
 const workflows: Workflow[] = [
   {
-    slug: 'preview', title: 'PR previews', owner: 'Engineering + design', id: 'pr-128',
-    heading: 'Every pull request gets its own environment.',
-    description: 'Give reviewers a working version of each change. Bring up the services and data a branch needs so teams can review several changes in parallel.',
+    slug: 'preview', title: 'PR previews', id: 'pr-128',
+    json: true,
+    heading: 'Review changes side by side.',
     steps: [
-      ['On open', 'Have CI start an environment for the branch using the pull request number.'],
-      ['During review', 'Inspect the running components. Have CI check readiness and post a preview link on the pull request.'],
-      ['On close', 'Have CI remove the preview route and tear down the environment using the original manifest and saved state.'],
+      ['Deploy the branch', 'Have CI start the tagged checkout image on the preview host. The check script tests the health and checkout endpoints.'],
+      ['Share the preview', 'Read the published web port from saved outputs. Once the checks pass, have CI route a preview URL to that port and post it on the pull request.'],
+      ['Close the pull request', 'Remove the route, then tear down this branch’s environment using the original manifest.'],
     ],
     scenario: 'Two branches change the checkout flow. Each gets a separate URL so reviewers can compare both versions side by side.',
     components: [
@@ -41,13 +40,13 @@ const workflows: Workflow[] = [
     needs: 'Replace the sample image and SSH host. Set CI_COMMIT_SHA to the published image tag and configure your preview router on the host.',
   },
   {
-    slug: 'demo', title: 'Demos', owner: 'Product + sales', id: 'demo-17',
-    heading: 'Start every demo from a familiar place.',
-    description: 'Give each audience a fresh copy of your product with data tailored to the walkthrough. Let people try things without changing what the next group sees.',
+    slug: 'demo', title: 'Demos', id: 'demo-17',
+    json: true,
+    heading: 'A fresh demo, every time.',
     steps: [
-      ['Prepare', 'Choose the product version and sample data for the session. Start a new environment for the presenter.'],
-      ['Walk through', 'Check that the data loaded, then let participants explore the product and make changes.'],
-      ['Wrap up', 'Save feedback and any work you want to keep. Tear down the demo and its disposable data.'],
+      ['Set the scene', 'Start a fresh help desk and seed it with sample tickets for the walkthrough.'],
+      ['Open the inbox', 'Check that the seed step succeeded. Find the published desk port in the saved outputs and open the app to verify the tickets.'],
+      ['Reset for the next session', 'Save any feedback. Tear down the demo and its ticket volume, then use a new environment for the next audience.'],
     ],
     scenario: 'A sales team shows how to clear a support backlog. Even if one audience closes every ticket, the next session starts with a full inbox.',
     components: [
@@ -58,49 +57,31 @@ const workflows: Workflow[] = [
     needs: 'Use your own demo image and adapt the health check and ticket API to your app. The sample stores tickets in a disposable volume.',
   },
   {
-    slug: 'agents', title: 'AI & agent work', owner: 'Developers + AI agents', id: 'agent-315',
-    heading: 'Give every agent room to work.',
-    description: 'Run coding tasks in parallel. Give each agent its own services and test data so it can reset them without disrupting another task.',
+    slug: 'agents', title: 'AI & agent work', id: 'agent-315',
+    json: true,
+    heading: 'Run agents in parallel without sharing test data.',
     steps: [
-      ['Assign', 'Start an environment on the worker assigned to the task. Load the dependencies the agent needs.'],
-      ['Test and review', 'Check which services are ready. Have the agent run its tests, then review the patch alongside the results.'],
-      ['Finish or cancel', 'Save the patch and test output. Tear down the services before releasing the worker.'],
+      ['Give each task a database', 'Start Postgres on each assigned worker and load the same fixtures for both agents.'],
+      ['Connect the test suite', 'Read the assigned database port from the db component’s outputs. Run the agent’s tests against that port on its worker.'],
+      ['Keep the patch', 'Save the patch and test results outside the environment. Remove the database before releasing the worker.'],
     ],
     scenario: 'Two agents try different fixes for the same bug. Each starts with the same database fixtures and can reset its own copy between test runs.',
     components: [
       database,
       ['local', 'seed', 'script', 'depends_on: [db]\nenv:\n  PGPORT: "${db.outputs._meta.ports.services.db.5432}"\nsource:\n  files:\n    seed.sh: ./seed.sh'],
     ],
-    guide:'/security/overview/',
+    guide:'/getting-started/skills/',
     needs: 'Install the PostgreSQL client tools and set PGPASSWORD on each worker before running ork.',
   },
   {
-    id:'test-842', guide:'/guides/ci-environments/', slug:'tests', owner:'QA + CI', title:'Integration tests',
-    heading: 'Test every build against its own stack.',
-    description: 'Give each CI run a fresh set of dependencies. Parallel jobs can change data and restart services without affecting one another’s results.',
+    slug:'migrations', title:'Migration rehearsals', id:'migration-26',
+    heading: 'Test the migration before it touches production.',
     steps: [
-      ['Start the run', 'Use the CI run number to name the environment. Launch the exact build under test with its dependencies.'],
-      ['Collect results', 'Run the suite against the new environment. Inspect component status and save the build version, logs and test report in CI.'],
-      ['Clean up', 'Run teardown whether the suite passes or fails. Retain the environment state if cleanup needs a retry.'],
+      ['Rehearse the change', 'Seed a disposable database, count the original rows and run the migration. The verify script checks the joined row count.'],
+      ['Review the result', 'Check the recorded status of the migrate and verify steps. Review timing in the job logs and run your application queries against the new schema.'],
+      ['Repeat from a known dataset', 'Save the results and remove the database. Run the next revision against a fresh copy of the same fixtures.'],
     ],
-    scenario: 'Two API builds run through CI at once. Each test suite uses the port published by its own API instance, so it always reaches the intended build.',
-    components: [
-      build,
-      ['local', 'api', 'docker-compose', 'depends_on: [build]\nenv:\n  IMAGE_TAG: "${build.outputs.tag}"\nsource:\n  files:\n    compose.yml: ./api.yml'],
-      ['local', 'tests', 'script', 'depends_on: [api]\nenv:\n  PORT: "${api.outputs._meta.ports.services.api.80}"\nsource:\n  files:\n    test.sh: ./test.sh'],
-    ],
-    needs: 'Use your own API image and endpoints. Set CI_COMMIT_SHA to the published image tag and install curl and jq on the runner.',
-  },
-  {
-    slug:'migrations', title:'Migration rehearsals', owner:'Backend + data teams', id:'migration-26',
-    heading: 'Rehearse a schema change before release.',
-    description: 'Try a migration on a disposable database. Find out how long it takes and whether the application can still read the data it needs.',
-    steps: [
-      ['Prepare and run', 'Recreate the current schema with representative test data. Run the migration and record its duration.'],
-      ['Validate', 'Inspect the migration outputs. Check record counts and relationships, then run the application’s key queries.'],
-      ['Repeat', 'Save the report and tear down the database. Start from the same dataset for the next rehearsal.'],
-    ],
-    scenario: 'A migration splits a customer table in two. Seed records with missing fields and duplicate names, then check that every customer still has the right details.',
+    scenario: 'A migration moves email addresses into a contacts table. Rehearse it with duplicate names and missing emails, then check that every customer still has a matching contact.',
     components:[
       database,
       ['local','migrate','script','depends_on: [db]\nenv:\n  PGPORT: "${db.outputs._meta.ports.services.db.5432}"\noutputs:\n  - name: rows_before\nsource:\n  files:\n    migrate.sh: ./migrate.sh'],
@@ -140,8 +121,8 @@ components:
 <div class="wrap">
   <section class="intro">
     <span class="label">Use cases &nbsp; / &nbsp; Software teams</span>
-    <h1>One environment for<br/><em>the job at hand.</em></h1>
-    <p class="lead">Review a change, run a demo or test an agent’s patch without waiting for shared staging. Give each task its own environment and tear it down when the work is done.</p>
+    <h1>Stop sharing staging.<br/><em>Start environments on demand.</em></h1>
+    <p class="lead">Give each pull request, demo, agent task or migration rehearsal its own environment. Tear it down when the work is done.</p>
   </section>
   {workflows.map((flow,i)=>(
     <article id={flow.slug}>
@@ -149,8 +130,7 @@ components:
         <div class="pitch">
           <span class="label">0{i+1} &nbsp; / &nbsp; {flow.title}</span>
           <h2>{flow.heading}</h2>
-          <p>{flow.description}</p>
-          <div class="owner">{flow.owner}</div>
+          <p>{flow.scenario}</p>
           {flow.slug==='agents' && <aside>Run agent code in a dedicated worker with scoped credentials. ork separates environment state and working directories. The worker provides the security boundary.</aside>}
         </div>
         <ol>
@@ -158,20 +138,19 @@ components:
             <li>
               <h3>{stage}</h3>
               <p>{action}</p>
-              <code>ork {['up','state inspect','down'][j]} -e {flow.id}</code>
+              <code>ork {['up','state inspect','down'][j]} -e {flow.id}{j === 1 && flow.json ? ' -o json' : ''}</code>
             </li>
           ))}
         </ol>
       </div>
       <details>
         <summary>View example files <span>{Object.keys(workflowFiles[flow.slug]).length + 1} files</span></summary>
-        <p>{flow.scenario}</p>
         <ExampleEditor id={flow.slug} files={{'ork.yaml': manifest(flow), ...workflowFiles[flow.slug]}} />
         <p class="requirements">{flow.needs}</p>
-        {(flow.slug==='preview' || flow.slug==='tests') && (
+        {flow.slug === 'preview' && (
           <p class="requirements">If separate jobs handle setup and teardown, keep the original manifest and use a <a href="/reference/state-backends/">shared state backend</a>.</p>
         )}
-        <a href={flow.guide}>Related documentation ↗</a>
+        <a href={flow.guide}>{flow.slug === 'agents' ? 'Install the agent skills' : 'Related documentation'} ↗</a>
       </details>
     </article>
   ))}
@@ -187,12 +166,9 @@ components:
   em,details a { color:var(--accent); }
   .intro { border-bottom:1px solid var(--line); padding:clamp(40px,6vw,86px) 0; }
   .intro p { margin-bottom:0; max-width:58ch; }
-  .owner { font:12px var(--mono); color:var(--muted); }
   article { padding-block:clamp(48px,6vw,84px); border-bottom:1px solid var(--line); }
   .story { display:grid; grid-template-columns:43% 1fr; gap:10%; }
   .pitch p { font-size:clamp(17px,1.55vw,20px); margin:22px 0; }
-  .owner { display:flex; align-items:center; gap:10px; }
-  .owner::before { content:''; width:26px; height:1px; background:var(--accent); }
   aside { margin-top:25px; border-left:2px solid var(--accent); padding-left:16px; font-size:15px; color:var(--muted); }
   ol { list-style:none; margin:0; padding-left:8px; }
   li { position:relative; padding:0 0 24px 26px; }

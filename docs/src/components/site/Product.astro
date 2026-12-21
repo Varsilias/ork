@@ -5,8 +5,8 @@ import AdapterIcon from './AdapterIcon.astro';
 
 const manifest = [
   {
-    name: 'Runners', href: '/concepts/runners/', title: 'Where it runs.',
-    text: 'A runner is a place to execute work. Here, local is your machine and vm is an SSH host. Choose a runner for each component in the same manifest.',
+    name: 'Runners', href: '/concepts/runners/', title: 'Run components where they belong.',
+    text: 'Build locally, start services on a remote machine or run everything on a CI worker. Assign each component its own execution target.',
     yaml: `runners:
   local:
     type: local
@@ -25,15 +25,15 @@ const manifest = [
   },
   {
     name: 'State', href: '/reference/state-backends/', title: 'Where ork’s memory lives.',
-    text: 'ork remembers each environment’s components, outputs and lifecycle. Choose where to keep that record. Here, it lives locally in .ork.',
+    text: 'ork records what ran, where it ran and what it produced. Keep state locally or share it through S3 so another job can pick up where you left off.',
     yaml: `state:
   backend: local
   config:
     path: .ork`,
   },
   {
-    name: 'Components', href: '/concepts/components/', title: 'What runs together.',
-    text: 'The build script publishes an image tag. Compose waits for the build, then uses that tag to start the API on the VM. Change a dependency or reuse a component to shape a different environment.',
+    name: 'Components', href: '/concepts/components/', title: 'Compose your environment.',
+    text: 'Combine infrastructure, services and scripts in any order your dependencies allow. Pass outputs between components, even when they use different tools or run on different machines.',
     yaml: `components:
   build:
     type: script
@@ -56,15 +56,15 @@ const manifest = [
   },
 ];
 const lifecycle = [
-  {name:'Up', command:'up', title:'Bring it up.', text:'Name your environment. ork runs components in dependency order, passes outputs between them and records progress as it goes.', note:'Each environment gets its own state and working directories. Use distinct names for external resources, too.'},
-  {name:'Inspect', command:'state inspect', title:'Look inside.', text:'See every component in your environment, which runner handled it and when ork last updated its state. Check each component’s recorded status and lifecycle stage.', note:'In this example, the build ran locally and the API started on the SSH host. Use -o json to query saved state from a script.'},
-  {name:'Down', command:'down', title:'Tear it down.', text:'Choose the environment to tear down. ork uses its saved state to clean up in reverse order, stopping the API before running any cleanup hooks for the build.', note:'Successful teardown removes the state bundle. If teardown fails, keep the state and retry ork down.'},
+  {name:'Up', command:'up', title:'Bring it up.', text:'Give your environment a name. ork runs components in dependency order and passes outputs between them. Start another environment from the same manifest whenever you need one.', note:'Each project and environment gets its own state and working directories. Give external resources distinct names, too.'},
+  {name:'Inspect', command:'state inspect', title:'Look inside.', text:'Discover what makes up an environment. See where each component ran, inspect its recorded status and query outputs such as published ports and resource identifiers.', note:'Find environments with ork env ls. Add -o json to the inspect command to query saved outputs in scripts and CI pipelines.'},
+  {name:'Down', command:'down', title:'Tear it down.', text:'Remove an environment with a single command. ork uses saved state to clean up components in reverse order and records progress if teardown is interrupted.', note:'If cleanup fails, fix the issue and retry. ork remembers which components have already been destroyed.'},
 ];
 const adapters = [
-  ['script','Script','Run your own commands and capture named outputs.'],
-  ['docker-compose','Docker Compose','Start services and discover their published ports.'],
-  ['terraform','Terraform','Apply modules and share their outputs with other components.'],
-  ['cloudformation','CloudFormation','Early support for AWS stacks.'],
+  ['script','Script','Run custom workflows and expose outputs to other components.'],
+  ['docker-compose','Docker Compose','Start service stacks and discover dynamically assigned ports.'],
+  ['terraform','Terraform','Provision infrastructure and pass resource outputs downstream.'],
+  ['cloudformation','CloudFormation','Manage AWS stacks using existing templates. Early support.'],
 ];
 const docs = [
   ['Quickstart','Run a local script from setup through teardown.','getting-started/quickstart'],
@@ -73,8 +73,6 @@ const docs = [
   ['Guides','Connect Compose services and run a health check.','guides/docker-compose'],
   ['Manifest reference','Look up fields and configuration examples.','reference/manifest'],
   ['CLI reference','Find commands, flags and output formats.','reference/cli'],
-  ['State and recovery','Inspect a failed run and resume cleanup.','concepts/state-and-recovery'],
-  ['Security','Manage credentials, SSH access and state.','security/overview'],
 ];
 ---
 <div class="product">
@@ -83,7 +81,7 @@ const docs = [
     <h1>Ephemeral environments,<br/><em>on demand.</em></h1>
     <p class="lead">
       <strong>Your tools already work. Make them work together.</strong>
-      Connect infrastructure, services and scripts in one manifest. ork knows what starts first, which outputs feed the next step and what to tear down when you’re done.
+      Compose infrastructure, services and scripts into environments you can spin up independently, run in parallel and tear down on demand.
     </p>
     <div class="row"><a class="cta" href="/getting-started/quickstart/">Get started →</a><a class="outline" href="/use-cases/">Use cases</a></div>
     <a class="next" href="#examples" aria-label="Scroll to the manifest">↓</a>
@@ -93,7 +91,7 @@ const docs = [
     <div class="screen wrap">
       <div class="copy">
         <span class="label">01 &nbsp; / &nbsp; ork.yaml</span>
-        <h2>One manifest.<br/><em>Your entire environment.</em></h2>
+        <h2>Define once.<br/><em>Run as many as you need.</em></h2>
         <div class="steps" role="group" aria-label="Manifest highlights">
           {manifest.map(({name},i)=><button aria-pressed={i===0}>{name}</button>)}
         </div>
@@ -151,8 +149,8 @@ const docs = [
 
   <section class="section wrap">
     <span class="label">03 &nbsp; / &nbsp; Adapters</span>
-    <h2>Bring the tools <em>you already use.</em></h2>
-    <p class="lead">Adapters tell ork how to run each component. Mix them in a single environment or use the same adapter as many times as you need.</p>
+    <h2>Built around <em>your existing stack.</em></h2>
+    <p class="lead">Keep your Compose files, Terraform modules and scripts. ork coordinates their lifecycle through adapters.</p>
     <div class="adapters">
       {adapters.map(([name,title,text])=>(
         <a href={`/adapters/${name}/`}>
@@ -161,12 +159,12 @@ const docs = [
         </a>
       ))}
     </div>
-    <p><strong>More adapters are on the way.</strong> In the meantime, <a href="/adapters/script/">use a script</a> to run another CLI and add <a href="/concepts/lifecycle-hooks/">cleanup hooks</a>.</p>
+    <p><strong>More adapters are on the way.</strong> Need something else today? Use the <a href="/adapters/script/">script adapter</a> and <a href="/concepts/lifecycle-hooks/">lifecycle hooks</a> to integrate your existing CLI.</p>
   </section>
   <section class="section wrap docs">
     <div><span class="label">04 &nbsp; / &nbsp; Documentation</span>
-      <h2>Start <em>orchestrating.</em></h2>
-      <a class="cta" href="/getting-started/introduction/">Open the docs →</a>
+      <h2>Explore <em>the docs.</em></h2>
+      <a class="cta" href="/getting-started/introduction/">Read the introduction →</a>
     </div>
     <div>
       {docs.map(([title,description,url])=>(

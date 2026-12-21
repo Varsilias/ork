@@ -65,13 +65,6 @@ CREATE TABLE tasks (id int PRIMARY KEY, title text);
 INSERT INTO tasks VALUES (1, 'Review patch'), (2, 'Run suite');
 SQL`,
   },
-  tests: {
-    'api.yml': service('api', 'api', '127.0.0.1::80'),
-    'tag.sh': tag,
-    'test.sh': `${ready}
-curl -fsS "$url/products" | jq -e 'type == "array"' > report.txt
-echo "report=$PWD/report.txt" >> "$ORK_OUTPUT_ENV"`,
-  },
   migrations: {
     'db.yml': database,
     'migrate.sh': `${postgres}

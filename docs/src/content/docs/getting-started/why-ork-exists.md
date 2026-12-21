@@ -1,83 +1,26 @@
 ---
-title: Why ork Exists
-description: The environment lifecycle problems ork is designed to solve.
+title: Why ork exists
+description: How ork coordinates your existing tools from provisioning through cleanup.
 ---
 
-Modern teams already have good tools for creating things.
+## Your environment spans multiple tools
 
-Some teams use Terraform to provision infrastructure. Some use Docker Compose to start services. Some use CloudFormation, Kubernetes, cloud CLIs, internal scripts, or tools specific to their platform.
+Terraform creates a database. Compose starts the API. A script seeds test data and checks that the API responds. Each step needs something from the one before it.
 
-The hard part is not usually provisioning one resource. The hard part is owning the lifecycle of an environment assembled from many tools.
+With ork, you keep the module, Compose file and script. In one [manifest](/reference/manifest/), declare their dependencies, choose where each runs and pass [outputs](/concepts/outputs/) such as the database endpoint or published port to the next step.
 
-## Real Environments Span Tools
+## Shared environments become bottlenecks
 
-A preview, test, or development environment often needs several steps:
+One developer needs to reset the database. Another is halfway through a checkout test. If both depend on the same staging environment, someone has to wait.
 
-- provision infrastructure
-- start services
-- seed or migrate data
-- create cloud resources
-- run smoke checks
-- expose values to later steps
+Start a separate [environment](/concepts/environments/) for each task. ork scopes state, work directories and generated Compose project names to each instance. Use dynamic ports and separate databases or schemas wherever one run could change another’s data.
 
-Each tool can do its own job well. ork exists to coordinate the environment as a whole: ordering, dependencies, execution location, state capture, inspection, retry, and teardown.
+## Every environment needs a teardown path
 
-## Teams Need More Than One Copy
+When a review ends, the API needs to stop before its database disappears. ork walks the saved components in reverse order and calls each adapter’s cleanup operation. For resources created by custom scripts, define [destroy hooks](/concepts/lifecycle-hooks/) that remove what the script created.
 
-The same environment shape often needs to exist more than once.
+## Failures need to be recoverable
 
-One developer may need a local Compose-backed variant while another tests a branch on a remote runner. Engineers may also be working on changes that conflict at the service, data, or infrastructure layer, where isolated environments are safer than sharing one mutable stack. A pull request may need its own preview. A demo may need a slightly different configuration from a smoke-test run.
+If a CI worker loses its SSH connection halfway through teardown, the next job needs to know what remains. Keep [state and artifacts](/reference/state-backends/) somewhere both jobs can access. Restore runner access, inspect the last recorded stage and retry with the original manifest. ork skips components already marked destroyed.
 
-Without a shared lifecycle, each variant becomes a hand-rolled copy of scripts, Compose commands, state files, ports, names, and cleanup steps.
-
-This is the shape of staging hell: one shared, mutable environment carrying too many branches, partial migrations, stale services, overwritten test data, and unclear ownership. The problem is not that staging exists. The problem is when staging becomes the only place where conflicting work can be tested.
-
-ork uses the manifest to describe the shape of the environment and the environment ID to identify one concrete instance of that shape:
-
-```sh
-ork up -e alice-api-test
-ork up -e bob-compose-demo
-ork up -e pr-184
-```
-
-That makes multi-developer and multi-preview workflows easier to reason about: the shape stays reviewable, while each live variant gets its own state, work directories, outputs, and teardown path.
-
-## Teardown Is First-Class
-
-Many workflows optimize for `up`.
-
-Fewer optimize for `down`.
-
-That is where teams end up with orphaned resources, leaked cloud infrastructure, stale preview environments, and cleanup runbooks that depend on memory.
-
-ork starts from a simple expectation: if an environment can be created, it should also be destroyable.
-
-## State Should Enable Recovery
-
-When an environment spans tools, state is fragmented. Some tools have state files. Some have runtime metadata. Scripts may have no state at all. Cloud APIs often need resource identifiers or names.
-
-ork records the non-sensitive operational facts needed to understand and manage the environment later:
-
-- component status and stage
-- runner references and work directories
-- adapter payloads
-- safe outputs
-- tool artifacts required for teardown
-
-State is not just a record of what was created. It is the recovery surface for inspection, retry, and destruction.
-
-## Identities Are Not State
-
-Credentials, SSH passwords, API keys, and cloud tokens are identities. They are not environment state.
-
-ork intentionally separates execution, configuration, state, and identity. State should preserve enough context to manage an environment, but it should not become a secret store just to make teardown convenient.
-
-## Existing Tools Stay First-Class
-
-ork does not replace the tools that create resources, start services, configure systems, or run checks.
-
-It gives them a shared lifecycle.
-
-Adapters own tool-specific behavior, including the non-sensitive state and artifacts required for deterministic teardown. Runners define where work executes. The manifest describes how the environment is assembled.
-
-ork exists because modern environments are assembled from many tools, but owned as one lifecycle.
+Read [State and recovery](/concepts/state-and-recovery/) for retry behavior and [State security](/security/state-security/) for protecting stored artifacts.

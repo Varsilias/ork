@@ -1,45 +1,45 @@
 ---
 title: Introduction
-description: What ork is and when to use it.
+description: Create, inspect and tear down independent environments from one ork manifest.
 ---
 
-ork is an environment orchestration tool for short-lived infrastructure and application sandboxes.
+ork is a CLI for creating and managing ephemeral environments. Define the infrastructure, services and scripts your application needs in `ork.yaml`. Use the same manifest for a branch, a developer, a test run or a coding agent.
 
-You define an environment in `ork.yaml`. ork applies each component in dependency order, captures component outputs, persists operational state, and can later destroy the environment from that state.
+## One project, two environments
 
-The same manifest can be started more than once with different environment IDs. That makes it useful for booting multiple variants of the same stack: one per developer, pull request, demo, test run, or configuration experiment.
+Suppose your project is called `storefront`. Two branches change different parts of the checkout flow. From the directory containing your manifest, start an environment for each branch.
 
 ```sh
-ork up -e alice-api-test
-ork up -e bob-compose-demo
-ork up -e pr-184
+ork up -e feature-checkout
+ork up -e feature-payments
+ork env ls
 ```
 
-Each environment gets its own state bundle and ork-managed work directories, so teams can share the shape of an environment without sharing one live instance.
+For a project with four components, the list might look like this, with the last update time omitted.
 
-[Run your first local environment →](/getting-started/quickstart/)
+```text
+ENVIRONMENT       PROJECT     COMPONENTS  STATUS
+feature-checkout  storefront  4           applied: 4
+feature-payments  storefront  4           applied: 4
+```
 
-Working with a coding agent? [Install the ork skills](/getting-started/skills/) to bring an existing workflow into ork or run tests in a disposable environment.
+When the checkout review is complete, remove just that environment.
 
-## When to use ork
+```sh
+ork down -e feature-checkout
+ork env ls
+```
 
-- Preview environments for pull requests
-- Per-developer variants of the same app stack
-- Local or CI smoke environments
-- Integration test sandboxes
-- Temporary demos
-- Multi-tool workflows that combine scripts, Compose, Terraform, or CloudFormation
+The payments environment keeps its own state and working directories. Run `ork down -e feature-payments` when its review is finished.
 
-## What’s available
+## How it works
 
-ork is alpha software. The current implementation focuses on making the lifecycle reliable before broadening the ecosystem.
+- **Define the work.** [Components](/concepts/components/) can run scripts, start Compose services, provision Terraform modules or use the early CloudFormation adapter.
+- **Choose where it runs.** Assign each component a [local or SSH runner](/concepts/runners/). ork follows dependencies and passes outputs such as published ports to later steps.
+- **Inspect and recover.** [Saved state](/concepts/state-and-recovery/) records what ran and where. Use `ork state inspect` to check recorded progress and a health check to confirm a service is responding.
 
-The project currently supports:
+For parallel runs, use dynamic ports and give external resources distinct names. To run different builds, supply the appropriate image tag or source for each environment. The environment ID alone does not select a Git branch.
 
-- local and SSH runners
-- local and S3 state backends
-- script, Docker Compose, Terraform and early CloudFormation adapters
-- lifecycle hooks
-- component outputs
-- state inspection
-- state-driven teardown
+## Get started
+
+[Run two local environments](/getting-started/quickstart/) with just a shell, [explore team workflows](/use-cases/) or [install the agent skills](/getting-started/skills/) to adopt ork in an existing repository.

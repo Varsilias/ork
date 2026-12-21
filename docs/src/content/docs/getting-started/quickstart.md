@@ -3,7 +3,7 @@ title: Run your first environment
 description: Create, inspect and tear down a local environment using the ork CLI and a shell.
 ---
 
-Run a local script, capture its output and follow the environment through teardown. You’ll need a shell on macOS or Linux. No cloud account or containers are required.
+Run the same local script in two environments, inspect their state and tear them down independently. You’ll need a shell on macOS or Linux. No cloud account or containers are required.
 
 ## 1. Install ork
 
@@ -56,15 +56,35 @@ Find `setup` in the table. Its status should be `applied` and its stage should b
 
 If a step failed, follow the [recovery guide](/concepts/state-and-recovery/) before continuing.
 
-## 5. Tear it down
+## 5. Start a second environment
+
+From the same directory, start another instance without changing the manifest.
+
+```sh
+ork up -e demo-two
+ork env ls
+```
+
+Look for two rows under the `hello` project. Both `demo` and `demo-two` should show one applied component.
+
+## 6. Tear them down independently
 
 ```sh
 ork down -e demo
+ork env ls
 ```
 
-The final hook prints a goodbye. After successful teardown, ork removes `.ork/hello/demo/`.
+The final hook prints a goodbye. ork removes `.ork/hello/demo/` and only `demo-two` remains in the list. Inspect it, then clean it up.
 
-The manifest and the script work directory remain. For scripts that create resources, add [destroy hooks](/concepts/lifecycle-hooks/) to handle cleanup.
+```sh
+ork state inspect -e demo-two
+ork down -e demo-two
+ork env ls
+```
+
+You should now see `No saved environments found.`
+
+The manifest and both script work directories remain. For scripts that create resources, add [destroy hooks](/concepts/lifecycle-hooks/) to handle cleanup.
 
 ## Try a second tool
 
