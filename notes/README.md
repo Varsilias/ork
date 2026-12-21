@@ -21,7 +21,8 @@ The implementation remains the final authority when a note drifts. In particular
 
 ## Project direction
 
-- [Future direction](project/future-direction.md) — adapters, the minimal control plane, and runner agents.
+- [Future direction](project/future-direction.md) — orkd, TTL cleanup, runner agents, health, drift and optional reconciliation.
+- [Secret providers and published outputs](design/secret-providers.md) — proposed runner-side resolution, publication, ownership and teardown.
 - [Open-source readiness](project/open-source-readiness.md) — completed foundations and remaining release work.
 
 ## Archive
