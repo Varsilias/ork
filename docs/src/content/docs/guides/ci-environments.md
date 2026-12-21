@@ -7,7 +7,8 @@ CI runners are often stateless. The job that applies an environment may not be t
 
 For CI, prefer:
 
-- a stable `env-id`, such as a pull request number
+- an explicit project `name` that stays the same across checkout directories
+- a stable `env-id`, such as `pr-128`, shared by the apply and teardown jobs
 - a shared state backend, such as S3
 - ambient cloud authentication, such as OIDC
 - manifests that avoid embedding credentials

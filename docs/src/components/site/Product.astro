@@ -68,6 +68,7 @@ const adapters = [
 ];
 const docs = [
   ['Quickstart','Run a local script from setup through teardown.','getting-started/quickstart'],
+  ['Agent skills','Help your coding agent adopt ork and run environments.','getting-started/skills'],
   ['Core concepts','Understand components, runners and dependencies.','concepts/components'],
   ['Guides','Connect Compose services and run a health check.','guides/docker-compose'],
   ['Manifest reference','Look up fields and configuration examples.','reference/manifest'],
@@ -110,6 +111,7 @@ const docs = [
         <div class="window">
           <div class="listing">
             <code>version: ork/1.0</code>
+            <code>name: storefront</code>
             {manifest.map(({yaml},i)=>(
               <div class="block" data-block={i}>
                 {yaml.split('\n').map(line=>{

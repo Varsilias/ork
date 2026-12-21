@@ -19,6 +19,8 @@ Each environment gets its own state bundle and ork-managed work directories, so 
 
 [Run your first local environment →](/getting-started/quickstart/)
 
+Working with a coding agent? [Install the ork skills](/getting-started/skills/) to bring an existing workflow into ork or run tests in a disposable environment.
+
 ## When to use ork
 
 - Preview environments for pull requests
