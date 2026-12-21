@@ -2,7 +2,7 @@
 import ExampleEditor from './ExampleEditor.astro';
 import { workflowFiles } from './workflowFiles';
 
-type Component = [runner: 'local' | 'vm', name: string, adapter: 'script' | 'docker-compose', config: string];
+type Component = [runner: 'local', name: string, adapter: 'script' | 'docker-compose', config: string];
 
 type Workflow = {
   title: string;
@@ -10,15 +10,16 @@ type Workflow = {
   id: string;
   json?: boolean;
   guide: string;
-  components: Component[];
-  slug: keyof typeof workflowFiles;
+  guideLabel?: string;
   steps: [string, string][];
   scenario: string;
   needs: string;
-};
+} & (
+  | { slug: 'preview' }
+  | { slug: Exclude<keyof typeof workflowFiles, 'preview'>; components: Component[] }
+);
 
 const database: Component = ['local', 'db', 'docker-compose', 'source:\n  files:\n    compose.yml: ./db.yml'];
-const build: Component = ['local', 'build', 'script', 'outputs:\n  - name: tag\nsource:\n  files:\n    tag.sh: ./tag.sh'];
 
 const workflows: Workflow[] = [
   {
@@ -31,13 +32,9 @@ const workflows: Workflow[] = [
       ['Close the pull request', 'Remove the route, then tear down this branch’s environment using the original manifest.'],
     ],
     scenario: 'Two branches change the checkout flow. Each gets a separate URL so reviewers can compare both versions side by side.',
-    components: [
-      build,
-      ['vm', 'web', 'docker-compose', 'depends_on: [build]\nenv:\n  IMAGE_TAG: "${build.outputs.tag}"\nsource:\n  files:\n    compose.yml: ./checkout.yml'],
-      ['vm', 'check', 'script', 'depends_on: [web]\nenv:\n  PORT: "${web.outputs._meta.ports.services.web.80}"\nsource:\n  files:\n    check.sh: ./check.sh'],
-    ],
-    guide: '/guides/ci-environments/',
-    needs: 'Replace the sample image and SSH host. Set CI_COMMIT_SHA to the published image tag and configure your preview router on the host.',
+    guide: '/guides/ci-environments/#github-actions-example-pr-previews',
+    guideLabel: 'Explore the GitHub Actions example',
+    needs: 'This proof of concept assumes a prebuilt image, an SSH host and S3 state. Adapt the image, checks and deployment settings to your stack.',
   },
   {
     slug: 'demo', title: 'Demos', id: 'demo-17',
@@ -71,6 +68,7 @@ const workflows: Workflow[] = [
       ['local', 'seed', 'script', 'depends_on: [db]\nenv:\n  PGPORT: "${db.outputs._meta.ports.services.db.5432}"\nsource:\n  files:\n    seed.sh: ./seed.sh'],
     ],
     guide:'/getting-started/skills/',
+    guideLabel: 'Install the agent skills',
     needs: 'Install the PostgreSQL client tools and set PGPASSWORD on each worker before running ork.',
   },
   {
@@ -95,28 +93,21 @@ function componentYaml([runner, name, type, body]: Component) {
   return `${name}:\n  type: ${type}\n  runner: ${runner}\n  ${body.replaceAll('\n', '\n  ')}`;
 }
 
-function manifest({components, slug}: Workflow) {
-  const remote = components.some(([runner]) => runner === 'vm');
-  return `version: ork/1.0
+function exampleFiles(flow: Workflow) {
+  if (flow.slug === 'preview') return workflowFiles.preview;
+  const { components, slug } = flow;
+  const manifest = `version: ork/1.0
 name: ${slug}
 runners:
   local:
     type: local
-    config: {}${remote ? `
-  vm:
-    type: ssh
-    config:
-      host: example.com
-      port: 22
-      user: deploy
-      auth:
-        method: key
-        key_path: ~/.ssh/id_ed25519
-      host_key:
-        known_hosts: ~/.ssh/known_hosts` : ''}
+    config: {}
 components:
   ${components.map(componentYaml).join('\n').replaceAll('\n','\n  ')}`;
+  return { 'ork.yaml': manifest, ...workflowFiles[slug] };
 }
+
+const examples = workflows.map(flow => ({ flow, files: exampleFiles(flow) }));
 ---
 <div class="wrap">
   <section class="intro">
@@ -124,13 +115,19 @@ components:
     <h1>Stop sharing staging.<br/><em>Start environments on demand.</em></h1>
     <p class="lead">Give each pull request, demo, agent task or migration rehearsal its own environment. Tear it down when the work is done.</p>
   </section>
-  {workflows.map((flow,i)=>(
+  {examples.map(({ flow, files }, i) => (
     <article id={flow.slug}>
       <div class="story">
         <div class="pitch">
           <span class="label">0{i+1} &nbsp; / &nbsp; {flow.title}</span>
           <h2>{flow.heading}</h2>
           <p>{flow.scenario}</p>
+          {flow.slug === 'preview' && (
+            <aside>
+              <strong>GitHub Actions example</strong><br/>
+              The <code>preview</code> label starts an environment. The run summary links to it. Removing the label, closing the PR or merging it triggers teardown.
+            </aside>
+          )}
           {flow.slug==='agents' && <aside>Run agent code in a dedicated worker with scoped credentials. ork separates environment state and working directories. The worker provides the security boundary.</aside>}
         </div>
         <ol>
@@ -144,13 +141,10 @@ components:
         </ol>
       </div>
       <details>
-        <summary>View example files <span>{Object.keys(workflowFiles[flow.slug]).length + 1} files</span></summary>
-        <ExampleEditor id={flow.slug} files={{'ork.yaml': manifest(flow), ...workflowFiles[flow.slug]}} />
+        <summary>View example files <span>{Object.keys(files).length} files</span></summary>
+        <ExampleEditor id={flow.slug} files={files} />
         <p class="requirements">{flow.needs}</p>
-        {flow.slug === 'preview' && (
-          <p class="requirements">If separate jobs handle setup and teardown, keep the original manifest and use a <a href="/reference/state-backends/">shared state backend</a>.</p>
-        )}
-        <a href={flow.guide}>{flow.slug === 'agents' ? 'Install the agent skills' : 'Related documentation'} ↗</a>
+        <a href={flow.guide}>{flow.guideLabel ?? 'Related documentation'} ↗</a>
       </details>
     </article>
   ))}
@@ -169,6 +163,7 @@ components:
   article { padding-block:clamp(48px,6vw,84px); border-bottom:1px solid var(--line); }
   .story { display:grid; grid-template-columns:43% 1fr; gap:10%; }
   .pitch p { font-size:clamp(17px,1.55vw,20px); margin:22px 0; }
+  aside strong { color:var(--ink); }
   aside { margin-top:25px; border-left:2px solid var(--accent); padding-left:16px; font-size:15px; color:var(--muted); }
   ol { list-style:none; margin:0; padding-left:8px; }
   li { position:relative; padding:0 0 24px 26px; }
@@ -178,7 +173,7 @@ components:
   li:first-child::after { background:var(--accent); }
   li p { margin:4px 0 10px; }
   code { display:inline-block; background:var(--case-chip); color:var(--case-chip-text); padding:3px 10px; border-radius:5px; overflow-wrap:anywhere; }
-  code::before { content:'$ '; color:var(--accent); }
+  li code::before { content:'$ '; color:var(--accent); }
   details { --inset:clamp(12px,2vw,20px); margin-top:30px; border-radius:10px; background:var(--case-panel); }
   details[open] { padding:0 var(--inset) var(--inset); }
   summary { display:flex; gap:18px; align-items:center; cursor:pointer; padding:18px var(--inset); font-weight:600; border-radius:10px; background:var(--case-heading); color:var(--accent); }

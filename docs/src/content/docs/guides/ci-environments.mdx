@@ -1,0 +1,61 @@
+---
+title: CI Environments
+description: Run ork from stateless job runners.
+---
+
+import { Code } from '@astrojs/starlight/components';
+import { workflowFiles } from '../../../components/site/workflowFiles';
+
+CI runners are often stateless. The job that applies an environment may not be the job that destroys it.
+
+For CI, prefer:
+
+- an explicit project `name` that stays the same across checkout directories
+- a stable `env-id`, such as `pr-128`, shared by the apply and teardown jobs
+- a shared state backend, such as S3
+- ambient cloud authentication, such as OIDC
+- manifests that avoid embedding credentials
+
+## State Backend
+
+Use an object-store backend when local state will not survive between jobs.
+
+```yaml
+state:
+  backend: s3
+  config:
+    bucket: my-ork-state
+    prefix: previews
+    region: eu-central-1
+```
+
+## GitHub Actions example: PR previews
+
+This proof of concept gives each pull request its own checkout app. Adding the `preview` label starts the app and publishes its URL in the Actions run summary. Removing the label, closing the PR or merging it triggers teardown.
+
+For PR #128, both jobs use `pr-128`. The app runs on an SSH host, and [S3 state](/reference/state-backends/) lets a different CI worker tear it down.
+
+### Environment
+
+A separate build must publish the app image tagged with the full PR head SHA before labelling. The workflow passes that SHA to Compose as `IMAGE_TAG`. It checks out the same commit for the manifest, Compose file and health checks.
+
+Compose assigns a host port, which the check script uses to test `/health` and `/checkout`. Adapt the image, endpoints and runner configuration to your stack.
+
+<Code code={workflowFiles.preview['ork.yaml']} lang="yaml" title="ork.yaml" />
+
+<Code code={workflowFiles.preview['checkout.yml']} lang="yaml" title="checkout.yml" />
+<Code code={workflowFiles.preview['check.sh']} lang="bash" title="check.sh" />
+
+### Workflow
+
+The workflow uses an AWS role via OIDC for S3 access and a dedicated SSH key with verified host keys. The preview host needs Docker Compose, registry access and curl. Restrict access to the published ports.
+
+:::caution[Trusted branches only]
+This example skips forks. PR code can access AWS and SSH credentials, including during teardown. Use it only where every contributor who can push to these branches is trusted with those credentials. The label alone cannot protect them.
+:::
+
+<Code code={workflowFiles.preview['preview.yml']} lang="yaml" title=".github/workflows/preview.yml" />
+
+The example requires a release with `ork down --ignore-not-found`. If a reviewer removes the label and later closes the PR, the second cleanup succeeds even though the first already removed the state.
+
+New pushes leave the deployed image unchanged. Cleanup reads the PR head at the time of the event, so keep the project, state location and runners compatible.

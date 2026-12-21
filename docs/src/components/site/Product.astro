@@ -56,9 +56,9 @@ const manifest = [
   },
 ];
 const lifecycle = [
-  {name:'Up', command:'up', title:'Bring it up.', text:'Give your environment a name. ork runs components in dependency order and passes outputs between them. Start another environment from the same manifest whenever you need one.', note:'Each project and environment gets its own state and working directories. Give external resources distinct names, too.'},
-  {name:'Inspect', command:'state inspect', title:'Look inside.', text:'Discover what makes up an environment. See where each component ran, inspect its recorded status and query outputs such as published ports and resource identifiers.', note:'Find environments with ork env ls. Add -o json to the inspect command to query saved outputs in scripts and CI pipelines.'},
-  {name:'Down', command:'down', title:'Tear it down.', text:'Remove an environment with a single command. ork uses saved state to clean up components in reverse order and records progress if teardown is interrupted.', note:'If cleanup fails, fix the issue and retry. ork remembers which components have already been destroyed.'},
+  {name:'Up', command:'up', summary:'Start an environment from your manifest. ork runs components in dependency order and passes outputs between them.', title:'Bring it up.', text:'Give your environment a name. ork runs components in dependency order and passes outputs between them. Start another environment from the same manifest whenever you need one.', note:'Each project and environment gets its own state and working directories. Give external resources distinct names, too.'},
+  {name:'Inspect', command:'state inspect', summary:'See which components ran, where they ran and their last recorded status. Add -o json to read saved outputs.', title:'Look inside.', text:'Discover what makes up an environment. See where each component ran, inspect its recorded status and query outputs such as published ports and resource identifiers.', note:'Find environments with ork env ls. Add -o json to the inspect command to query saved outputs in scripts and CI pipelines.'},
+  {name:'Down', command:'down', summary:'Clean up in reverse order. If teardown stops, fix the issue and retry. ork skips components it already destroyed.', title:'Tear it down.', text:'Remove an environment with a single command. ork uses saved state to clean up components in reverse order and records progress if teardown is interrupted.', note:'If cleanup fails, fix the issue and retry. ork remembers which components have already been destroyed.'},
 ];
 const adapters = [
   ['script','Script','Run custom workflows and expose outputs to other components.'],
@@ -77,7 +77,7 @@ const docs = [
 ---
 <div class="product">
   <section class="opening wrap">
-    <span class="label">ork CLI &nbsp; / &nbsp; Environment orchestration</span>
+    <span class="label"><span class="eyebrow-prefix">ork CLI &nbsp; / &nbsp; </span>Environment orchestration</span>
     <h1>Ephemeral environments,<br/><em>on demand.</em></h1>
     <p class="lead">
       <strong>Your tools already work. Make them work together.</strong>
@@ -105,8 +105,11 @@ const docs = [
         </div>
       </div>
       <div class="file">
-        <div class="filebar"><strong>ork.yaml</strong><span>excerpt</span></div>
-        <div class="window">
+        <div class="filebar">
+          <strong>ork.yaml</strong><span>excerpt</span>
+          <button class="expand" aria-expanded="false" aria-controls="manifest-code">Show all</button>
+        </div>
+        <div class="window" id="manifest-code">
           <div class="listing">
             <code>version: ork/1.0</code>
             <code>name: storefront</code>
@@ -142,6 +145,15 @@ const docs = [
             <div data-panel hidden={i!==0}><h2>{title}</h2><p>{text}</p><p class="note">{note}</p></div>
           ))}
         </div>
+        <ol class="lifecycle-list">
+          {lifecycle.map(({title,command,summary})=>(
+            <li>
+              <h2>{title}</h2>
+              <div class="terminal"><code><span aria-hidden="true">$</span> ork {command} -e sandbox</code></div>
+              <p>{summary}</p>
+            </li>
+          ))}
+        </ol>
         <a href="/reference/cli/">Read the CLI reference →</a>
       </div>
     </div>
@@ -186,6 +198,13 @@ const docs = [
   fitHero();
 
   const motion = matchMedia('(prefers-reduced-motion: no-preference)');
+  const compact = matchMedia('(max-width: 760px)');
+  const expand = document.querySelector<HTMLButtonElement>('.expand')!;
+  expand.addEventListener('click', () => {
+    const expanded = expand.getAttribute('aria-expanded') !== 'true';
+    expand.setAttribute('aria-expanded', String(expanded));
+    expand.textContent = expanded ? 'Show selection' : 'Show all';
+  });
   const stories = Array.from(document.querySelectorAll<HTMLElement>('.story')).map(story=>{
     const screen = story.querySelector<HTMLElement>('.screen')!;
     const buttons = story.querySelectorAll<HTMLButtonElement>('.steps button');
@@ -197,6 +216,10 @@ const docs = [
     let active = 0;
     function positionYaml() {
       if (!listing || !windowEl) return;
+      if (compact.matches) {
+        listing.style.removeProperty('--shift');
+        return;
+      }
       const block = blocks[active];
       const overflow = Math.max(0, listing.offsetHeight - windowEl.clientHeight);
       const center = block.offsetTop + (block.offsetHeight - windowEl.clientHeight) / 2;
@@ -222,6 +245,22 @@ const docs = [
       }
       select(i);
     }));
+    // Leave vertical scrolling and pinch zoom to the browser.
+    let start: Touch | undefined;
+    screen.addEventListener('touchstart', event => {
+      start = listing && compact.matches && event.touches.length === 1 ? event.touches[0] : undefined;
+    }, {passive:true});
+    screen.addEventListener('touchcancel', () => { start = undefined; });
+    screen.addEventListener('touchend', event => {
+      if (!start) return;
+      const end = event.changedTouches[0];
+      const dx = end.clientX - start.clientX;
+      const dy = end.clientY - start.clientY;
+      start = undefined;
+      if (Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(dy) * 2) return;
+      const next = active + (dx < 0 ? 1 : -1);
+      if (buttons[next]) select(next);
+    }, {passive:true});
     function update() {
       if(!distance) return;
       const top = story.getBoundingClientRect().top;
@@ -231,7 +270,7 @@ const docs = [
       story.style.setProperty('--offset', (progress-.5)*48+'px');
     }
     function measure() {
-      const pinned=motion.matches && innerHeight>570 && screen.offsetHeight<=innerHeight+1;
+      const pinned=!compact.matches && motion.matches && innerHeight>570 && screen.offsetHeight<=innerHeight+1;
       story.classList.toggle('pinned',pinned);
       distance=pinned ? story.offsetHeight-screen.offsetHeight : 0;
       if(!distance) story.style.removeProperty('--offset');
@@ -240,6 +279,7 @@ const docs = [
     }
     new ResizeObserver(measure).observe(screen);
     motion.addEventListener('change',measure);
+    compact.addEventListener('change',measure);
     measure();
     return update;
   });
@@ -292,7 +332,8 @@ const docs = [
   .steps button { padding:12px 2px; color:var(--muted); border-bottom:3px solid transparent; font-weight:600; }
   .steps button[aria-pressed=true], .steps button:hover { color:var(--accent); border-color:currentColor; }
   .file { background:var(--editor); border-radius:14px; overflow:hidden; box-shadow:0 24px 50px -25px var(--shadow); transform:translateY(var(--offset,0px)); }
-  .filebar { display:flex; justify-content:space-between; padding:16px 24px; border-bottom:1px solid var(--divider); font:13px var(--mono); color:var(--file-label); }
+  .filebar { display:flex; align-items:center; justify-content:space-between; padding:16px 24px; border-bottom:1px solid var(--divider); font:13px var(--mono); color:var(--file-label); }
+  .expand { display:none; }
   .window { max-height:max(73svh,32em); font-size:clamp(12px,1.13vw,15px); overflow:hidden; }
   .listing { position:relative; transform:translateY(var(--shift,0px)); padding:14px 0; counter-reset:line; }
   .listing code { display:block; padding-inline:14px; white-space:pre; font:clamp(12px,1.13vw,15px)/1.55 var(--mono); color:var(--code); }
@@ -300,6 +341,7 @@ const docs = [
   .listing b { color:var(--bright); font-weight:500; }
   .block { opacity:.56; padding-block:6px; }
   [data-active="0"] [data-block="0"],[data-active="1"] [data-block="1"],[data-active="2"] [data-block="2"] { opacity:1; background:var(--highlight); box-shadow:inset 3px 0 var(--bright); }
+  .lifecycle-list { display:none; }
   .stage { background:radial-gradient(var(--line) .9px,transparent 1px) center/14px 14px; padding:20px 0; }
   .art { height:min(53svh,43vw,480px); transform:translateY(var(--offset,0px)); }
   .terminal { margin:40px auto 0; width:fit-content; padding:12px 22px; background:var(--ink); color:var(--bg); border-radius:30px; }
@@ -328,26 +370,64 @@ const docs = [
     .listing code { padding-inline:8px; }
   }
   @media(max-width:760px) {
+    .opening { min-height:calc(100svh - var(--header-height, 84px)); padding:28px 0 72px; }
+    .opening .label { font-size:11px; }
+    .eyebrow-prefix { display:none; }
+    h1 { font-size:clamp(44px,15vw,72px); line-height:.99; }
+    .opening p { font-size:clamp(16px,4.3vw,19px); max-width:36ch; margin-block:26px 30px; }
+    .opening strong { margin-bottom:12px; line-height:1.4; }
     .screen,.docs { grid-template-columns:minmax(0,1fr); gap:24px; }
-    .screen { align-content:center; padding-block:4svh; }
-    .file { width:min(100%,500px); margin:auto; }
-    .listing code { font-size:clamp(10px,3.2vw,13px); }
-    .listing code { line-height:1.45; }
-    .window { max-height:max(36svh,30em); font-size:clamp(10px,3.2vw,13px); }
-    .filebar { padding:9px 14px; font-size:12px; }
-    .copy h2 { font-size:clamp(34px,7vw,46px); }
-    .copy p,.copy .note { font-size:15px; margin:10px 0; }
-    .copy .label { margin-bottom:10px; }
-    .steps { margin:4px 0 14px; }
-    .steps button { padding:9px 0; }
-    .art { height:30svh; }
-    .stage { padding:0; }
-    .terminal { margin-top:20px; padding:8px 16px; }
-    .terminal code { font-size:12px; }
+    .screen { min-height:0; padding-block:48px; }
+    .config .screen { touch-action:pan-y pinch-zoom; }
+    .screen,.section { max-width:550px; }
+    .copy h2 { font-size:clamp(35px,9.6vw,48px); }
+    .copy h2 em { display:inline-block; text-wrap:balance; }
+    .copy h3 { line-height:1.25; letter-spacing:-.025em; }
+    .copy p,.copy .note { font-size:16px; margin:12px 0; }
+    .copy .label { margin-bottom:14px; }
+    .steps { display:grid; grid-template-columns:1fr .8fr 1.25fr; padding:4px; margin:24px 0;
+      background:var(--case-heading); border-radius:14px; border:0; gap:2px; }
+    .steps button { min-height:44px; font-size:clamp(13px,3.7vw,16px); padding:0 3px; border:0; border-radius:10px; }
+    .steps button[aria-pressed=true] { color:var(--bg); background:var(--accent); }
+    .filebar { padding:0 16px; }
+    .filebar span { display:none; }
+    .expand { display:block; color:var(--bright); min-height:44px; padding:0 8px; margin-right:-8px; }
+    .window { max-height:none; }
+    .listing { transform:none; padding:10px 0; }
+    .listing code { white-space:pre-wrap; overflow-wrap:anywhere; padding:0 10px 0 5ch;
+      text-indent:-4ch; font-size:clamp(12px,3.35vw,14px); line-height:1.55; }
+    .listing code::before { text-indent:0; }
+    .block { opacity:1; }
+    .file:has(.expand[aria-expanded=false]) :where(.block) { display:none; }
+    [data-active="0"] .file [data-block="0"],[data-active="1"] .file [data-block="1"],
+    [data-active="2"] .file [data-block="2"] { display:block; }
     .copy,.file { transform:none; }
-    .art { transform:translateY(calc(.35 * var(--offset,0px))); }
+  }
+  @media(max-width:760px), (pointer:coarse) and (max-height:500px) and (max-width:960px) {
+    .lifecycle .screen { display:block; max-width:550px; }
+    .stage,.lifecycle .steps,.lifecycle .copy [aria-live] { display:none; }
+    .lifecycle-list { display:block; list-style:none; padding:0; margin:30px 0 24px; }
+    .lifecycle-list li { position:relative; padding-left:24px; }
+    .lifecycle-list li:not(:last-child) { padding-bottom:34px; }
+    .lifecycle-list li:not(:last-child)::before {
+      content:''; position:absolute; left:5px; top:17px; bottom:-17px; width:1px; background:var(--line);
+    }
+    .lifecycle-list li::after {
+      content:''; position:absolute; left:0; top:11px; width:11px; height:11px;
+      border-radius:50%; border:2px solid var(--accent); background:var(--bg);
+    }
+    .lifecycle-list li:first-child::after { background:var(--accent); }
+    .lifecycle-list h2 { font-size:clamp(30px,8.5vw,36px); }
+    .lifecycle-list p { margin:0; font-size:16px; }
+    .terminal { width:100%; margin:14px 0 12px; padding:10px 12px; border-radius:10px; }
+    .terminal code { font-size:clamp(12px,3.4vw,14px); overflow-wrap:anywhere; }
+    .section { padding-block:48px; }
+    .docs .cta { margin-top:20px; }
+    .doc { min-height:72px; padding-inline:0; }
   }
   @media(max-width:520px) {
+    .row { width:100%; display:grid; grid-template-columns:1.1fr 1fr; max-width:370px; gap:10px; }
+    .opening .row a { min-width:0; padding:14px 4px; }
     .adapters { grid-template-columns:1fr; }
     .adapters a+a { border-left:0; border-top:1px solid var(--line); }
     .adapters a { padding:20px 0; display:grid; grid-template-columns:60px 1fr; column-gap:10px; }
@@ -355,6 +435,13 @@ const docs = [
     .adapters p { grid-column:2; }
     .adapters :global(svg) { grid-row:span 2; }
     .cta,.outline { min-width:0; padding:12px 19px; }
+  }
+  @media(max-width:520px) and (max-height:680px) {
+    .opening { padding:16px 0 48px; }
+    h1 { font-size:clamp(38px,8.2svh,14vw); }
+    .opening p { margin-block:16px 20px; line-height:1.4; }
+    .opening .label { margin-bottom:14px; }
+    .next { bottom:2px; }
   }
   @media(max-height:570px), (prefers-reduced-motion:reduce) {
     .screen { min-height:0; padding-block:52px; }

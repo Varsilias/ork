@@ -45,9 +45,11 @@ header select { font:inherit; }
 .skip:focus { position:absolute; left:12px; top:8px; background:var(--bg); padding:8px; z-index:3; }
 :focus-visible { outline:2px solid currentColor; outline-offset:3px; }
 @media(max-width:600px) {
-  starlight-theme-select select { width:32px; padding:8px 0; color:transparent; }
+  header nav a:not(.optional) { display:inline-flex; align-items:center; min-height:44px; }
+  header.wrap { padding-block:16px; }
+  starlight-theme-select select { width:44px; min-height:44px; padding:8px 0; color:transparent; }
   starlight-theme-select .caret { display:none; }
-  starlight-theme-select .label-icon { inset-inline-start:0; }
+  starlight-theme-select .label-icon { inset-inline-start:50%; transform:translate(-50%,-50%); font-size:17px; }
 }
 @media(max-width:380px) {
   header { gap:10px; }

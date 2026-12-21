@@ -1,8 +1,7 @@
-// Paths here match the local side of each component's source.files mapping.
-const tag = `#!/bin/sh
-set -eu
-printf 'tag=%s\\n' "\${CI_COMMIT_SHA:?Set the build SHA}" >> "$ORK_OUTPUT_ENV"`;
+import previewWorkflow from '../../examples/preview/preview.yml?raw';
+import previewManifest from '../../examples/preview/ork.yaml?raw';
 
+// Paths here match the local side of each component's source.files mapping.
 const service = (name: string, image: string, port: string) => `services:
   ${name}:
     image: registry.example.com/${image}:\${IMAGE_TAG}
@@ -36,8 +35,9 @@ done`;
 
 export const workflowFiles = {
   preview: {
+    'preview.yml': previewWorkflow.trimEnd(),
+    'ork.yaml': previewManifest.trimEnd(),
     'checkout.yml': service('web', 'checkout', '80'),
-    'tag.sh': tag,
     'check.sh': `${ready}
 curl -fsS "$url/checkout" -o /dev/null`,
   },

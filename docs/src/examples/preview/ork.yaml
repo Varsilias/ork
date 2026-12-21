@@ -1,0 +1,41 @@
+version: ork/1.0
+name: storefront
+
+state:
+  backend: s3
+  config:
+    bucket: "${STATE_BUCKET}"
+    region: "${AWS_REGION}"
+    prefix: previews
+
+runners:
+  vm:
+    type: ssh
+    config:
+      host: "${PREVIEW_HOST}"
+      port: 22
+      user: deploy
+      auth:
+        method: key
+        key_path: "${RUNNER_TEMP}/preview_key"
+      host_key:
+        known_hosts: "${RUNNER_TEMP}/known_hosts"
+
+components:
+  web:
+    type: docker-compose
+    runner: vm
+    env:
+      IMAGE_TAG: "${PR_SHA}"
+    source:
+      files:
+        compose.yml: ./checkout.yml
+  check:
+    type: script
+    runner: vm
+    depends_on: [web]
+    env:
+      PORT: "${web.outputs._meta.ports.services.web.80}"
+    source:
+      files:
+        check.sh: ./check.sh
