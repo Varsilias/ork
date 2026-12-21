@@ -357,3 +357,29 @@ func (c *deleteRecordingS3Client) DeleteObjects(ctx context.Context, params *s3.
 	}
 	return &s3.DeleteObjectsOutput{}, nil
 }
+
+func TestS3ListEnvironmentIDs(t *testing.T) {
+	for _, prefix := range []string{"", "team/previews/"} {
+		client := &deleteRecordingS3Client{listPages: []*s3.ListObjectsV2Output{
+			{
+				Contents: []types.Object{
+					{Key: aws.String(prefix + "pr-123/state.json")},
+					{Key: aws.String(prefix + "pr-123/artifacts/db/state.json")},
+					{Key: aws.String(prefix + "pr-234/state.json.bak")},
+					{Key: aws.String(prefix + "nested/pr-345/state.json")},
+					{Key: aws.String(prefix + "bad_id/state.json")},
+				},
+				IsTruncated: aws.Bool(true), NextContinuationToken: aws.String("page2"),
+			},
+			{Contents: []types.Object{{Key: aws.String(prefix + "pr-456/state.json")}}},
+		}}
+		backend := NewS3(client, S3Config{Bucket: "test", Prefix: prefix}, nil)
+		ids, err := backend.ListEnvironmentIDs(t.Context())
+		if err != nil || len(ids) != 2 || ids[0] != "pr-123" || ids[1] != "pr-456" {
+			t.Fatalf("got %v, %v", ids, err)
+		}
+		if client.listPrefix != prefix {
+			t.Fatalf("listed prefix %q, want %q", client.listPrefix, prefix)
+		}
+	}
+}

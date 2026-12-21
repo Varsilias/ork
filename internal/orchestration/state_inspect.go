@@ -10,8 +10,6 @@ import (
 	"ork/pkg/logging"
 	manifestcore "ork/pkg/manifest/core"
 	"ork/pkg/state"
-	statebackends "ork/pkg/state/backends"
-	"ork/pkg/varresolvers"
 )
 
 // StateInspectOptions controls state presentation and destination.
@@ -28,17 +26,9 @@ func RunStateInspect(envID string, m *manifestcore.Manifest, logger logging.Logg
 		writer = io.Discard
 	}
 
-	inputsResolver, err := varresolvers.NewInputsResolver(inputs, m.Inputs)
-	if err != nil {
-		return fmt.Errorf("failed to resolve inputs: %w", err)
-	}
-	resolvedStateConfig, err := resolveStateConfig(context.Background(), m.State, stateConfigResolver(inputsResolver))
+	stateBackend, err := stateReadBackend(context.Background(), m, logger.AsDebugLogger(), inputs)
 	if err != nil {
 		return err
-	}
-	stateBackend, err := statebackends.FromManifestContext(context.Background(), resolvedStateConfig, logger.AsDebugLogger())
-	if err != nil {
-		return fmt.Errorf("failed to configure state backend: %w", err)
 	}
 	stateManager := state.NewManager(envID, stateBackend)
 	currentState, err := stateManager.Load()
