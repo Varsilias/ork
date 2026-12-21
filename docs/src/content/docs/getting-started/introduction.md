@@ -17,7 +17,9 @@ ork up -e pr-184
 
 Each environment gets its own state bundle and ork-managed work directories, so teams can share the shape of an environment without sharing one live instance.
 
-## Good Fits
+[Run your first local environment →](/getting-started/quickstart/)
+
+## When to use ork
 
 - Preview environments for pull requests
 - Per-developer variants of the same app stack
@@ -26,7 +28,7 @@ Each environment gets its own state bundle and ork-managed work directories, so 
 - Temporary demos
 - Multi-tool workflows that combine scripts, Compose, Terraform, or CloudFormation
 
-## Current Shape
+## What’s available
 
 ork is alpha software. The current implementation focuses on making the lifecycle reliable before broadening the ecosystem.
 
@@ -34,7 +36,7 @@ The project currently supports:
 
 - local and SSH runners
 - local and S3 state backends
-- script, Docker Compose, Terraform, and CloudFormation adapters
+- script, Docker Compose, Terraform and early CloudFormation adapters
 - lifecycle hooks
 - component outputs
 - state inspection

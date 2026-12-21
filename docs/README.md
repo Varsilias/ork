@@ -6,6 +6,8 @@ This is the public documentation site for ork, built with Astro Starlight.
 
 ## Development
 
+Use Node.js 22.12.0 or newer. CI uses 22.12.0.
+
 ```sh
 npm install
 npm run dev

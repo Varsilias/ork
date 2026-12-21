@@ -1,0 +1,227 @@
+---
+import ExampleEditor from './ExampleEditor.astro';
+import { workflowFiles } from './workflowFiles';
+
+type Component = [runner: 'local' | 'vm', name: string, adapter: 'script' | 'docker-compose', config: string];
+
+type Workflow = {
+  title: string;
+  heading: string;
+  description: string;
+  id: string;
+  guide: string;
+  components: Component[];
+  slug: keyof typeof workflowFiles;
+  owner: string;
+  steps: [string, string][];
+  scenario: string;
+  needs: string;
+};
+
+const database: Component = ['local', 'db', 'docker-compose', 'source:\n  files:\n    compose.yml: ./db.yml'];
+const build: Component = ['local', 'build', 'script', 'outputs:\n  - name: tag\nsource:\n  files:\n    tag.sh: ./tag.sh'];
+
+const workflows: Workflow[] = [
+  {
+    slug: 'preview', title: 'PR previews', owner: 'Engineering + design', id: 'pr-128',
+    heading: 'Every pull request gets its own environment.',
+    description: 'Give reviewers a working version of each change. Bring up the services and data a branch needs so teams can review several changes in parallel.',
+    steps: [
+      ['On open', 'Have CI start an environment for the branch using the pull request number.'],
+      ['During review', 'Inspect the running components. Have CI check readiness and post a preview link on the pull request.'],
+      ['On close', 'Have CI remove the preview route and tear down the environment using the original manifest and saved state.'],
+    ],
+    scenario: 'Two branches change the checkout flow. Each gets a separate URL so reviewers can compare both versions side by side.',
+    components: [
+      build,
+      ['vm', 'web', 'docker-compose', 'depends_on: [build]\nenv:\n  IMAGE_TAG: "${build.outputs.tag}"\nsource:\n  files:\n    compose.yml: ./checkout.yml'],
+      ['vm', 'check', 'script', 'depends_on: [web]\nenv:\n  PORT: "${web.outputs._meta.ports.services.web.80}"\nsource:\n  files:\n    check.sh: ./check.sh'],
+    ],
+    guide: '/guides/ci-environments/',
+    needs: 'Replace the sample image and SSH host. Set CI_COMMIT_SHA to the published image tag and configure your preview router on the host.',
+  },
+  {
+    slug: 'demo', title: 'Demos', owner: 'Product + sales', id: 'demo-17',
+    heading: 'Start every demo from a familiar place.',
+    description: 'Give each audience a fresh copy of your product with data tailored to the walkthrough. Let people try things without changing what the next group sees.',
+    steps: [
+      ['Prepare', 'Choose the product version and sample data for the session. Start a new environment for the presenter.'],
+      ['Walk through', 'Check that the data loaded, then let participants explore the product and make changes.'],
+      ['Wrap up', 'Save feedback and any work you want to keep. Tear down the demo and its disposable data.'],
+    ],
+    scenario: 'A sales team shows how to clear a support backlog. Even if one audience closes every ticket, the next session starts with a full inbox.',
+    components: [
+      ['local','desk','docker-compose','source:\n  files:\n    compose.yml: ./demo.yml'],
+      ['local','seed','script','depends_on: [desk]\nenv:\n  PORT: "${desk.outputs._meta.ports.services.desk.80}"\nsource:\n  files:\n    seed.sh: ./seed.sh'],
+    ],
+    guide:'/guides/docker-compose/',
+    needs: 'Use your own demo image and adapt the health check and ticket API to your app. The sample stores tickets in a disposable volume.',
+  },
+  {
+    slug: 'agents', title: 'AI & agent work', owner: 'Developers + AI agents', id: 'agent-315',
+    heading: 'Give every agent room to work.',
+    description: 'Run coding tasks in parallel. Give each agent its own services and test data so it can reset them without disrupting another task.',
+    steps: [
+      ['Assign', 'Start an environment on the worker assigned to the task. Load the dependencies the agent needs.'],
+      ['Test and review', 'Check which services are ready. Have the agent run its tests, then review the patch alongside the results.'],
+      ['Finish or cancel', 'Save the patch and test output. Tear down the services before releasing the worker.'],
+    ],
+    scenario: 'Two agents try different fixes for the same bug. Each starts with the same database fixtures and can reset its own copy between test runs.',
+    components: [
+      database,
+      ['local', 'seed', 'script', 'depends_on: [db]\nenv:\n  PGPORT: "${db.outputs._meta.ports.services.db.5432}"\nsource:\n  files:\n    seed.sh: ./seed.sh'],
+    ],
+    guide:'/security/overview/',
+    needs: 'Install the PostgreSQL client tools and set PGPASSWORD on each worker before running ork.',
+  },
+  {
+    id:'test-842', guide:'/guides/ci-environments/', slug:'tests', owner:'QA + CI', title:'Integration tests',
+    heading: 'Test every build against its own stack.',
+    description: 'Give each CI run a fresh set of dependencies. Parallel jobs can change data and restart services without affecting one another’s results.',
+    steps: [
+      ['Start the run', 'Use the CI run number to name the environment. Launch the exact build under test with its dependencies.'],
+      ['Collect results', 'Run the suite against the new environment. Inspect component status and save the build version, logs and test report in CI.'],
+      ['Clean up', 'Run teardown whether the suite passes or fails. Retain the environment state if cleanup needs a retry.'],
+    ],
+    scenario: 'Two API builds run through CI at once. Each test suite uses the port published by its own API instance, so it always reaches the intended build.',
+    components: [
+      build,
+      ['local', 'api', 'docker-compose', 'depends_on: [build]\nenv:\n  IMAGE_TAG: "${build.outputs.tag}"\nsource:\n  files:\n    compose.yml: ./api.yml'],
+      ['local', 'tests', 'script', 'depends_on: [api]\nenv:\n  PORT: "${api.outputs._meta.ports.services.api.80}"\nsource:\n  files:\n    test.sh: ./test.sh'],
+    ],
+    needs: 'Use your own API image and endpoints. Set CI_COMMIT_SHA to the published image tag and install curl and jq on the runner.',
+  },
+  {
+    slug:'migrations', title:'Migration rehearsals', owner:'Backend + data teams', id:'migration-26',
+    heading: 'Rehearse a schema change before release.',
+    description: 'Try a migration on a disposable database. Find out how long it takes and whether the application can still read the data it needs.',
+    steps: [
+      ['Prepare and run', 'Recreate the current schema with representative test data. Run the migration and record its duration.'],
+      ['Validate', 'Inspect the migration outputs. Check record counts and relationships, then run the application’s key queries.'],
+      ['Repeat', 'Save the report and tear down the database. Start from the same dataset for the next rehearsal.'],
+    ],
+    scenario: 'A migration splits a customer table in two. Seed records with missing fields and duplicate names, then check that every customer still has the right details.',
+    components:[
+      database,
+      ['local','migrate','script','depends_on: [db]\nenv:\n  PGPORT: "${db.outputs._meta.ports.services.db.5432}"\noutputs:\n  - name: rows_before\nsource:\n  files:\n    migrate.sh: ./migrate.sh'],
+      ['local','verify','script','depends_on: [db, migrate]\nenv:\n  PGPORT: "${db.outputs._meta.ports.services.db.5432}"\n  EXPECTED: "${migrate.outputs.rows_before}"\nsource:\n  files:\n    verify.sh: ./verify.sh'],
+    ],
+    guide:'/concepts/outputs/',
+    needs: 'Install the PostgreSQL client tools and set PGPASSWORD. Run each rehearsal against a fresh database.',
+  },
+];
+function componentYaml([runner, name, type, body]: Component) {
+  return `${name}:\n  type: ${type}\n  runner: ${runner}\n  ${body.replaceAll('\n', '\n  ')}`;
+}
+
+function manifest({components, slug}: Workflow) {
+  const remote = components.some(([runner]) => runner === 'vm');
+  return `version: ork/1.0
+metadata:
+  id: ${slug}
+runners:
+  local:
+    type: local
+    config: {}${remote ? `
+  vm:
+    type: ssh
+    config:
+      host: example.com
+      port: 22
+      user: deploy
+      auth:
+        method: key
+        key_path: ~/.ssh/id_ed25519
+      host_key:
+        known_hosts: ~/.ssh/known_hosts` : ''}
+components:
+  ${components.map(componentYaml).join('\n').replaceAll('\n','\n  ')}`;
+}
+---
+<div class="wrap">
+  <section class="intro">
+    <span class="label">Use cases &nbsp; / &nbsp; Software teams</span>
+    <h1>One environment for<br/><em>the job at hand.</em></h1>
+    <p class="lead">Review a change, run a demo or test an agent’s patch without waiting for shared staging. Give each task its own environment and tear it down when the work is done.</p>
+  </section>
+  {workflows.map((flow,i)=>(
+    <article id={flow.slug}>
+      <div class="story">
+        <div class="pitch">
+          <span class="label">0{i+1} &nbsp; / &nbsp; {flow.title}</span>
+          <h2>{flow.heading}</h2>
+          <p>{flow.description}</p>
+          <div class="owner">{flow.owner}</div>
+          {flow.slug==='agents' && <aside>Run agent code in a dedicated worker with scoped credentials. ork separates environment state and working directories. The worker provides the security boundary.</aside>}
+        </div>
+        <ol>
+          {flow.steps.map(([stage,action],j)=>(
+            <li>
+              <h3>{stage}</h3>
+              <p>{action}</p>
+              <code>ork {['up','state inspect','down'][j]} -e {flow.id}</code>
+            </li>
+          ))}
+        </ol>
+      </div>
+      <details>
+        <summary>View example files <span>{Object.keys(workflowFiles[flow.slug]).length + 1} files</span></summary>
+        <p>{flow.scenario}</p>
+        <ExampleEditor id={flow.slug} files={{'ork.yaml': manifest(flow), ...workflowFiles[flow.slug]}} />
+        <p class="requirements">{flow.needs}</p>
+        {(flow.slug==='preview' || flow.slug==='tests') && (
+          <p class="requirements">If separate jobs handle setup and teardown, keep the original manifest and use a <a href="/reference/state-backends/">shared state backend</a>.</p>
+        )}
+        <a href={flow.guide}>Related documentation ↗</a>
+      </details>
+    </article>
+  ))}
+  <footer>
+    <h2>Try it locally.</h2>
+    <a class="cta" href="/getting-started/quickstart/">Run your first environment →</a>
+  </footer>
+</div>
+<style>
+  h1,h2 { font-family:Georgia,'Times New Roman',serif; font-weight:400; letter-spacing:-.05em; }
+  h1 { font-size:clamp(44px,6.6vw,88px); }
+  h2 { font-size:clamp(36px,4.5vw,62px); }
+  em,details a { color:var(--accent); }
+  .intro { border-bottom:1px solid var(--line); padding:clamp(40px,6vw,86px) 0; }
+  .intro p { margin-bottom:0; max-width:58ch; }
+  .owner { font:12px var(--mono); color:var(--muted); }
+  article { padding-block:clamp(48px,6vw,84px); border-bottom:1px solid var(--line); }
+  .story { display:grid; grid-template-columns:43% 1fr; gap:10%; }
+  .pitch p { font-size:clamp(17px,1.55vw,20px); margin:22px 0; }
+  .owner { display:flex; align-items:center; gap:10px; }
+  .owner::before { content:''; width:26px; height:1px; background:var(--accent); }
+  aside { margin-top:25px; border-left:2px solid var(--accent); padding-left:16px; font-size:15px; color:var(--muted); }
+  ol { list-style:none; margin:0; padding-left:8px; }
+  li { position:relative; padding:0 0 24px 26px; }
+  li:last-child { padding-bottom:0; }
+  li:not(:last-child)::before { content:''; position:absolute; top:14px; bottom:-14px; width:1px; left:0; background:var(--line); }
+  li::after { content:''; position:absolute; top:10px; left:-5px; width:9px; height:9px; border-radius:50%; border:1px solid var(--accent); background:var(--bg); }
+  li:first-child::after { background:var(--accent); }
+  li p { margin:4px 0 10px; }
+  code { display:inline-block; background:var(--case-chip); color:var(--case-chip-text); padding:3px 10px; border-radius:5px; overflow-wrap:anywhere; }
+  code::before { content:'$ '; color:var(--accent); }
+  details { --inset:clamp(12px,2vw,20px); margin-top:30px; border-radius:10px; background:var(--case-panel); }
+  details[open] { padding:0 var(--inset) var(--inset); }
+  summary { display:flex; gap:18px; align-items:center; cursor:pointer; padding:18px var(--inset); font-weight:600; border-radius:10px; background:var(--case-heading); color:var(--accent); }
+  summary::-webkit-details-marker { display:none; }
+  summary span { color:var(--muted); font:13px var(--mono); }
+  summary::after { content:'+'; color:var(--accent); margin-left:auto; font-size:24px; line-height:1; }
+  summary:is(:hover,:focus-visible), details[open] > summary { background:var(--case-active); }
+  details[open] > summary { margin:0 calc(-1 * var(--inset)) 20px; border-radius:10px 10px 0 0; }
+  details[open]>summary::after { content:'−'; }
+  details>p { margin:4px 0 22px; max-width:78ch; }
+  .requirements { color:var(--muted); font-size:15px; margin-bottom:12px; }
+  footer { padding:60px 0; display:flex; flex-wrap:wrap; align-items:center; gap:28px; justify-content:space-between; }
+  .cta { background:var(--ink); border-radius:40px; }
+  @media(max-width:800px) {
+    .story { grid-template-columns:1fr; gap:28px; }
+    summary span { display:none; }
+  }
+  @media(max-width:480px) {
+    code { font-size:12px; }
+  }
+</style>

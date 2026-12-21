@@ -1,0 +1,40 @@
+---
+import ThemeProvider from '@astrojs/starlight/components/ThemeProvider.astro';
+import ThemeSelect from '@astrojs/starlight/components/ThemeSelect.astro';
+import '../styles/petrol.css';
+import '../styles/site.css';
+
+interface Props {
+  frontmatter: { title: string; description: string };
+}
+const { title, description } = Astro.props.frontmatter;
+const home = Astro.url.pathname === '/';
+---
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title} | ork</title>
+    <meta name="description" content={description} />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <link rel="canonical" href={new URL(Astro.url.pathname, Astro.site)} />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <ThemeProvider />
+  </head>
+  <body class:list={['petrol', { 'product-palette': home }]}>
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="wrap">
+      <a href="/" class="brand">ork</a>
+      <nav aria-label="Main">
+        <a href="/use-cases/" aria-current={!home ? 'page' : undefined}>Use cases</a>
+        <a href="/getting-started/introduction/">Docs</a>
+        <a class="optional" href="https://github.com/orkhq/ork">GitHub ↗</a>
+        <a class="optional start" href="/getting-started/quickstart/">Get started →</a>
+      </nav>
+      <ThemeSelect />
+    </header>
+    <main id="main" data-pagefind-body><slot /></main>
+  </body>
+</html>

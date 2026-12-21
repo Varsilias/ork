@@ -4,15 +4,16 @@ import starlight from '@astrojs/starlight';
 
 // https://astro.build/config
 export default defineConfig({
+	site: 'https://tryork.dev',
 	integrations: [
 		starlight({
 			title: 'ork',
+			components: {
+				PageTitle: './src/components/DocTitle.astro',
+			},
 			description:
 				'Ephemeral environment orchestration for preview, test, and development sandboxes.',
 			customCss: ['./src/styles/custom.css'],
-			logo: {
-				src: './src/assets/logo.svg',
-			},
 			social: [{ icon: 'github', label: 'GitHub', href: 'https://github.com/orkhq/ork' }],
 			sidebar: [
 				{
@@ -25,7 +26,7 @@ export default defineConfig({
 					],
 				},
 				{
-					label: 'Learn',
+					label: 'Core concepts',
 					items: [
 						{ label: 'Environments', slug: 'concepts/environments' },
 						{ label: 'Components', slug: 'concepts/components' },
@@ -49,7 +50,7 @@ export default defineConfig({
 					items: [
 						{
 							label: 'Manifest',
-							collapsed: false,
+							collapsed: true,
 							items: [
 								{ label: 'Overview', slug: 'reference/manifest' },
 								{ label: 'Metadata', slug: 'reference/manifest/metadata' },
@@ -73,7 +74,7 @@ export default defineConfig({
 						{ label: 'Script', slug: 'adapters/script' },
 						{ label: 'Docker Compose', slug: 'adapters/docker-compose' },
 						{ label: 'Terraform', slug: 'adapters/terraform' },
-						{ label: 'CloudFormation', slug: 'adapters/cloudformation' },
+						{ label: 'CloudFormation', badge: 'Early', slug: 'adapters/cloudformation' },
 					],
 				},
 				{
