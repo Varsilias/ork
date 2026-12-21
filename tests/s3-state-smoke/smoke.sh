@@ -12,9 +12,9 @@ REGION="${ORK_S3_STATE_SMOKE_REGION:-${AWS_REGION:-${AWS_DEFAULT_REGION:-us-east
 BUCKET="${ORK_S3_STATE_SMOKE_BUCKET:-}"
 PREFIX="${ORK_S3_STATE_SMOKE_PREFIX:-ork-smoke/state}"
 COMPONENT="tf"
-WORK_DIR="$SCRIPT_DIR/.workdir/ork/$ENV_ID/$COMPONENT"
-STATE_KEY="$PREFIX/$ENV_ID/state.json"
-ARTIFACT_KEY="$PREFIX/$ENV_ID/artifacts/$COMPONENT/terraform.tfstate"
+WORK_DIR="$SCRIPT_DIR/.workdir/ork/s3-state-smoke/$ENV_ID/$COMPONENT"
+STATE_KEY="$PREFIX/s3-state-smoke/$ENV_ID/state.json"
+ARTIFACT_KEY="$PREFIX/s3-state-smoke/$ENV_ID/artifacts/$COMPONENT/terraform.tfstate"
 
 export AWS_REGION="$REGION"
 export AWS_DEFAULT_REGION="$REGION"
@@ -22,8 +22,8 @@ export AWS_DEFAULT_REGION="$REGION"
 cleanup() {
   set +e
   "$ORK_BIN" down --file "$ORK_FILE" --env-id "$ENV_ID" >/dev/null 2>&1
-  rm -rf "$SCRIPT_DIR/.workdir/ork/$ENV_ID"
-  rmdir "$SCRIPT_DIR/.workdir/ork" "$SCRIPT_DIR/.workdir" >/dev/null 2>&1
+  rm -rf "$SCRIPT_DIR/.workdir/ork/s3-state-smoke/$ENV_ID"
+  rmdir "$SCRIPT_DIR/.workdir/ork/s3-state-smoke" "$SCRIPT_DIR/.workdir/ork" "$SCRIPT_DIR/.workdir" >/dev/null 2>&1
   rm -rf "$TMP_DIR"
 }
 trap cleanup EXIT
@@ -52,8 +52,9 @@ fi
 cat > "$ORK_FILE" <<YAML
 version: ork/1.0
 
+name: s3-state-smoke
+
 metadata:
-  id: s3-state-smoke
   description: S3 state backend smoke test
   owner:
     name: ork

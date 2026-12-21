@@ -49,7 +49,7 @@ func (sm *Manager) captureArtifact(ctx context.Context, component ComponentState
 		return fmt.Errorf("failed to copy required artifact %q from runner: %w", artifact.Name, copyRes.Error)
 	}
 
-	if err := sm.backend.SaveArtifact(ctx, sm.envID, component.Name, artifact, localPath); err != nil {
+	if err := sm.backend.SaveArtifact(ctx, sm.key, component.Name, artifact, localPath); err != nil {
 		return fmt.Errorf("failed to save artifact %q for component %q: %w", artifact.Name, component.Name, err)
 	}
 	return nil
@@ -71,7 +71,7 @@ func (sm *Manager) restoreArtifact(ctx context.Context, component ComponentState
 		return fmt.Errorf("invalid artifact %q for component %q: %w", artifact.Name, component.Name, err)
 	}
 
-	exists, err := sm.backend.ArtifactExists(ctx, sm.envID, component.Name, artifact)
+	exists, err := sm.backend.ArtifactExists(ctx, sm.key, component.Name, artifact)
 	if err != nil {
 		return fmt.Errorf("failed to check artifact %q for component %q: %w", artifact.Name, component.Name, err)
 	}
@@ -88,7 +88,7 @@ func (sm *Manager) restoreArtifact(ctx context.Context, component ComponentState
 	}
 	defer cleanup()
 
-	if err := sm.backend.RestoreArtifact(ctx, sm.envID, component.Name, artifact, localPath); err != nil {
+	if err := sm.backend.RestoreArtifact(ctx, sm.key, component.Name, artifact, localPath); err != nil {
 		return fmt.Errorf("failed to restore artifact %q for component %q: %w", artifact.Name, component.Name, err)
 	}
 

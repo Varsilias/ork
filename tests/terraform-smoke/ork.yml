@@ -1,7 +1,8 @@
 version: ork/1.0
 
+name: terraform-smoke
+
 metadata:
-  id: terraform-smoke
   description: Local Terraform smoke test
   owner:
     name: ork

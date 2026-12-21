@@ -1,7 +1,8 @@
 version: ork/1.0
 
+name: "{{ .Name }}"
+
 metadata:
-  id: {{ .ID }}
   description: Starter ork environment
   owner:
     name: Your Name

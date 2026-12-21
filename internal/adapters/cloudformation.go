@@ -2,6 +2,7 @@ package adapters
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -65,7 +66,11 @@ func (d *CloudFormationAdapter) ValidateAndLoadConfig(ctx context.Context, c *ma
 	}
 
 	if cfg.StackName == "" {
-		cfg.StackName = fmt.Sprintf("ork-%s-%s", aCtx.EnvID(), c.Name)
+		// A suffix distinguishes tuples whose hyphenated names would otherwise coincide.
+		identity := fmt.Sprintf("%s/%s/%s", aCtx.project, aCtx.EnvID(), c.Name)
+		digest := sha256.Sum256([]byte(identity))
+		label := strings.ReplaceAll(identity, "/", "-")
+		cfg.StackName = fmt.Sprintf("ork-%.110s-%x", label, digest[:6])
 	}
 
 	templatePath, err := d.localTemplatePath(aCtx, c)

@@ -8,8 +8,9 @@ The manifest describes an environment: inputs, state backend, runners, and the c
 ```yaml
 version: ork/1.0
 
+name: my-env
+
 metadata:
-  id: my-env
   description: Example environment
   owner:
     name: Platform
@@ -48,7 +49,8 @@ The manifest format is still alpha. Field names and adapter behavior may change 
 | Field | Required | Description |
 | --- | --- | --- |
 | `version` | Yes | Manifest version. Current examples use `ork/1.0`. |
-| `metadata` | No | Environment metadata. Useful for humans and future remote state backends. |
+| `name` | No | [Project name](/concepts/environments/). Defaults to the manifest directory name. Use 1–63 lowercase letters, digits or internal hyphens. |
+| `metadata` | No | Description, ownership and labels. |
 | `state` | No | State backend selection. Defaults to the local backend when omitted. |
 | `inputs` | No | Named values that can be supplied by flags, params files, or defaults. |
 | `runners` | Yes | Execution targets available to components. |

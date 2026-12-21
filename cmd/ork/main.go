@@ -28,7 +28,7 @@ func main() {
 	var downForce bool
 	var stateInspectOutput string
 	var initForce bool
-	var initID string
+	var initName string
 
 	rootCmd := &cobra.Command{
 		Use:           "ork",
@@ -61,7 +61,7 @@ func main() {
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if err := scaffold.RunInit(scaffold.InitOptions{
 				Path:  manifestPath,
-				ID:    initID,
+				Name:  initName,
 				Force: initForce,
 			}); err != nil {
 				return err
@@ -71,7 +71,7 @@ func main() {
 		},
 	}
 	initCmd.PersistentFlags().StringVarP(&manifestPath, "file", "f", "ork.yaml", "Path to manifest")
-	initCmd.PersistentFlags().StringVar(&initID, "id", "", "Manifest metadata ID (defaults to current directory name)")
+	initCmd.PersistentFlags().StringVar(&initName, "name", "", "Project name (defaults to the manifest directory name)")
 	initCmd.PersistentFlags().BoolVar(&initForce, "force", false, "Overwrite an existing manifest")
 
 	upCmd := &cobra.Command{
@@ -187,7 +187,7 @@ func main() {
 	listCmd := &cobra.Command{
 		Use:     "list",
 		Aliases: []string{"ls"},
-		Short:   "List saved environments for this manifest",
+		Short:   "List saved environments for this project",
 		Args:    cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			m, err := manifest.Load(manifestPath, logger)
@@ -206,7 +206,7 @@ func main() {
 	listCmd.Flags().StringArrayVar(&cliParams, "param", nil, "Manifest input in key=value format (repeatable)")
 	listCmd.Flags().StringVar(&paramsFile, "params-file", "", "Path to YAML or env params file")
 	listCmd.Flags().StringVarP(&listOptions.Output, "output", "o", "table", "Output format: table or json")
-	listCmd.Flags().BoolVar(&listOptions.All, "all", false, "Include all manifest IDs in this state backend")
+	listCmd.Flags().BoolVar(&listOptions.All, "all", false, "Include all projects in this state backend")
 	environmentsCmd.AddCommand(listCmd)
 
 	versionCmd := &cobra.Command{

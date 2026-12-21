@@ -3,9 +3,18 @@ title: Environments
 description: How ork identifies and manages environment instances.
 ---
 
-An environment is one run of a manifest under a specific `env-id`.
+A project groups environments that share a manifest. For example, the `shop` project can have both `pr-123` and `demo`. The `billing` project can have its own `demo` on the same runner and state backend.
 
-The manifest describes the desired shape. The `env-id` identifies one concrete instance of that shape.
+Set the project name at the top of the manifest.
+
+```yaml
+version: ork/1.0
+name: shop
+```
+
+Without `name`, ork uses the directory containing the selected file. It lowercases the directory name, replaces runs of punctuation or spaces with a hyphen and trims surrounding hyphens. For example, `Shopping Cart/ork.yaml` becomes `shopping-cart`.
+
+Use an explicit name for CI and shared backends. Two files in the same directory default to the same project. Switching `--file` alone does not isolate them. Renaming the project changes where ork looks for existing environments.
 
 ```sh
 ork up --env-id pr-123
@@ -14,16 +23,16 @@ ork state inspect --env-id pr-123
 ork down --env-id pr-123
 ```
 
-The same manifest can be used for multiple concurrent environments as long as component adapters isolate names and work directories using the environment ID.
+Ork scopes runner directories to `<workdir>/ork/<project>/<env-id>/<component>`. It also scopes generated Compose project names and CloudFormation stack names. Make sure your scripts and explicitly named resources use distinct names when environments run together.
 
-Use [`ork environments list`](/reference/cli/#environments-list) to find saved environments for the current manifest. Use `ork env ls --all` to see every manifest sharing the configured backend. The list reflects the last saved state, so a failed run can appear alongside successful ones.
+Use [`ork environments list`](/reference/cli/#environments-list) to find saved environments for the current project. Use `ork env ls --all` to see every project sharing the configured backend. The list reflects the last saved state, so a failed run can appear alongside successful ones.
 
 ## State Bundle
 
 Each environment has a state bundle. The default local backend stores it at:
 
 ```text
-.ork/<env-id>/
+.ork/<project>/<env-id>/
 ```
 
 The bundle contains `state.json` and any artifacts that adapters need for teardown, such as Terraform state.

@@ -4,6 +4,7 @@ import "fmt"
 
 // Manifest is the canonical representation consumed by orchestration.
 type Manifest struct {
+	Name       string                    `yaml:"name"`
 	Version    string                    `yaml:"version"`
 	Inputs     map[string]Input          `yaml:"inputs,omitempty"`
 	Metadata   Metadata                  `yaml:"metadata"`
@@ -29,9 +30,8 @@ type Input struct {
 	Required    bool   `yaml:"required,omitempty"`
 }
 
-// Metadata identifies a manifest and its human ownership information.
+// Metadata describes a project and its owners.
 type Metadata struct {
-	ID          string            `yaml:"id"`
 	Description string            `yaml:"description"`
 	Owner       Owner             `yaml:"owner"`
 	Labels      map[string]string `yaml:"labels,omitempty"`

@@ -1,17 +1,42 @@
 package state
 
-import "context"
+import (
+	"context"
+	"fmt"
+
+	"ork/pkg/utils"
+)
+
+// Key identifies an environment within a state backend.
+type Key struct {
+	Project string
+	EnvID   string
+}
+
+func (k Key) Validate() error {
+	if err := utils.ValidateProjectName(k.Project); err != nil {
+		return err
+	}
+	return utils.ValidateEnvID(k.EnvID)
+}
+
+func (k Key) Check(s *OrkState) error {
+	if s.Project != k.Project || s.EnvID != k.EnvID {
+		return fmt.Errorf("state identity mismatch: expected %s/%s, found %s/%s", k.Project, k.EnvID, s.Project, s.EnvID)
+	}
+	return nil
+}
 
 // Backend persists one environment state document and its adapter-declared
-// artifacts. Implementations must scope all keys and deletion to envID.
+// artifacts. Implementations must scope all keys and deletion to the full key.
 type Backend interface {
-	// ListEnvironmentIDs returns IDs with a state document in this backend.
-	ListEnvironmentIDs(ctx context.Context) ([]string, error)
-	Load(ctx context.Context, envID string) (*OrkState, error)
-	Save(ctx context.Context, envID string, state *OrkState) error
-	Exists(ctx context.Context, envID string) (bool, error)
-	Delete(ctx context.Context, envID string) error
-	SaveArtifact(ctx context.Context, envID string, componentName string, artifact Artifact, sourcePath string) error
-	RestoreArtifact(ctx context.Context, envID string, componentName string, artifact Artifact, destinationPath string) error
-	ArtifactExists(ctx context.Context, envID string, componentName string, artifact Artifact) (bool, error)
+	// ListEnvironments returns saved keys for one project, or all projects when empty.
+	ListEnvironments(ctx context.Context, project string) ([]Key, error)
+	Load(ctx context.Context, env Key) (*OrkState, error)
+	Save(ctx context.Context, env Key, state *OrkState) error
+	Exists(ctx context.Context, env Key) (bool, error)
+	Delete(ctx context.Context, env Key) error
+	SaveArtifact(ctx context.Context, env Key, componentName string, artifact Artifact, sourcePath string) error
+	RestoreArtifact(ctx context.Context, env Key, componentName string, artifact Artifact, destinationPath string) error
+	ArtifactExists(ctx context.Context, env Key, componentName string, artifact Artifact) (bool, error)
 }

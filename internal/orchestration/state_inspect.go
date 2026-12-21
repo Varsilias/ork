@@ -30,7 +30,7 @@ func RunStateInspect(envID string, m *manifestcore.Manifest, logger logging.Logg
 	if err != nil {
 		return err
 	}
-	stateManager := state.NewManager(envID, stateBackend)
+	stateManager := state.NewManager(state.Key{Project: m.Name, EnvID: envID}, stateBackend)
 	currentState, err := stateManager.Load()
 	if err != nil {
 		return fmt.Errorf("failed to load state: %w", err)
@@ -57,7 +57,7 @@ func renderStateInspectJSON(writer io.Writer, currentState *state.OrkState) erro
 
 func renderStateInspectTable(writer io.Writer, currentState *state.OrkState) error {
 	_, _ = fmt.Fprintf(writer, "Environment: %s\n", currentState.EnvID)
-	_, _ = fmt.Fprintf(writer, "Manifest:    %s\n", currentState.ManifestID)
+	_, _ = fmt.Fprintf(writer, "Project:     %s\n", currentState.Project)
 	_, _ = fmt.Fprintf(writer, "Updated:     %s\n\n", currentState.UpdatedAt)
 
 	tw := tabwriter.NewWriter(writer, 0, 0, 2, ' ', 0)

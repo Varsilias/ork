@@ -117,8 +117,7 @@ function componentYaml([runner, name, type, body]: Component) {
 function manifest({components, slug}: Workflow) {
   const remote = components.some(([runner]) => runner === 'vm');
   return `version: ork/1.0
-metadata:
-  id: ${slug}
+name: ${slug}
 runners:
   local:
     type: local

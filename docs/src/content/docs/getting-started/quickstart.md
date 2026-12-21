@@ -26,12 +26,12 @@ Run `ork version` to verify your installation. See [installation options](/getti
 Start in an empty directory.
 
 ```sh
-ork init --id hello
+ork init --name hello
 ```
 
 Open the generated `ork.yaml`. The `setup` component runs a shell script on your machine. It writes a message to `$ORK_OUTPUT_ENV`, then a hook prints the captured value.
 
-The manifest ID is `hello`. You’ll give this particular run its own environment ID, `demo`.
+The project name is `hello`. You’ll give this particular run its own environment ID, `demo`.
 
 ## 3. Bring it up
 
@@ -43,8 +43,8 @@ Look for `hello from ork` followed by `Apply complete!`. Two directories now exi
 
 | Path | What it holds |
 | --- | --- |
-| `.ork/demo/` | State used for inspection, recovery and teardown |
-| `ork/demo/setup/` | The script and its output file on the local runner |
+| `.ork/hello/demo/` | State used for inspection, recovery and teardown |
+| `ork/hello/demo/setup/` | The script and its output file on the local runner |
 
 ## 4. Inspect the result
 
@@ -62,7 +62,7 @@ If a step failed, follow the [recovery guide](/concepts/state-and-recovery/) bef
 ork down -e demo
 ```
 
-The final hook prints a goodbye. After successful teardown, ork removes `.ork/demo/`.
+The final hook prints a goodbye. After successful teardown, ork removes `.ork/hello/demo/`.
 
 The manifest and the script work directory remain. For scripts that create resources, add [destroy hooks](/concepts/lifecycle-hooks/) to handle cleanup.
 

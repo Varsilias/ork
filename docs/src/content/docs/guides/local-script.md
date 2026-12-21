@@ -8,8 +8,9 @@ Use the script adapter when you need custom setup, checks, glue code, or simple 
 ```yaml
 version: ork/1.0
 
+name: script-example
+
 metadata:
-  id: script-example
   description: Local script environment
   owner:
     name: ork

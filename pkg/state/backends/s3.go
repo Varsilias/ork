@@ -21,7 +21,6 @@ import (
 	"github.com/go-viper/mapstructure/v2"
 	"ork/pkg/logging"
 	"ork/pkg/state"
-	"ork/pkg/utils"
 )
 
 // S3Config configures AWS S3 or an S3-compatible object store.
@@ -183,38 +182,47 @@ func decodeS3Config(rawConfig map[string]interface{}) (S3Config, error) {
 	return cfg, nil
 }
 
-// ListEnvironmentIDs matches only <prefix>/<env-id>/state.json, never artifacts.
-func (b *S3) ListEnvironmentIDs(ctx context.Context) ([]string, error) {
+// ListEnvironments matches only <prefix>/<project>/<env-id>/state.json.
+func (b *S3) ListEnvironments(ctx context.Context, project string) ([]state.Key, error) {
 	prefix := b.prefix
 	if prefix != "" {
 		prefix += "/"
+	}
+	base := prefix
+	if project != "" {
+		prefix += project + "/"
 	}
 	pages := s3.NewListObjectsV2Paginator(b.client, &s3.ListObjectsV2Input{
 		Bucket: aws.String(b.bucket),
 		Prefix: aws.String(prefix),
 	})
-	var ids []string
+	var ids []state.Key
 	for pages.HasMorePages() {
 		page, err := pages.NextPage(ctx)
 		if err != nil {
 			return nil, fmt.Errorf("failed to list S3 state objects: %w", err)
 		}
 		for _, object := range page.Contents {
-			key, ok := strings.CutPrefix(aws.ToString(object.Key), prefix)
+			key, ok := strings.CutPrefix(aws.ToString(object.Key), base)
 			if !ok {
 				continue
 			}
 			id, ok := strings.CutSuffix(key, "/state.json")
-			if ok && utils.ValidateEnvID(id) == nil {
-				ids = append(ids, id)
+			name, envID, found := strings.Cut(id, "/")
+			env := state.Key{Project: name, EnvID: envID}
+			if ok && found && (project == "" || project == name) && env.Validate() == nil {
+				ids = append(ids, env)
 			}
 		}
 	}
 	return ids, nil
 }
 
-func (b *S3) Load(ctx context.Context, envID string) (*state.OrkState, error) {
-	key := b.stateKey(envID)
+func (b *S3) Load(ctx context.Context, env state.Key) (*state.OrkState, error) {
+	if err := env.Validate(); err != nil {
+		return nil, err
+	}
+	key := b.stateKey(env)
 	b.logger.Debug("loading S3 state", logging.Field{Key: "bucket", Value: b.bucket}, logging.Field{Key: "key", Value: key})
 	out, err := b.client.GetObject(ctx, &s3.GetObjectInput{
 		Bucket: aws.String(b.bucket),
@@ -237,25 +245,40 @@ func (b *S3) Load(ctx context.Context, envID string) (*state.OrkState, error) {
 	if err := json.Unmarshal(data, &orkState); err != nil {
 		return nil, fmt.Errorf("failed to parse state file: %w", err)
 	}
+	if err := env.Check(&orkState); err != nil {
+		return nil, err
+	}
 	return &orkState, nil
 }
 
-func (b *S3) Save(ctx context.Context, envID string, orkState *state.OrkState) error {
+func (b *S3) Save(ctx context.Context, env state.Key, orkState *state.OrkState) error {
+	if err := env.Validate(); err != nil {
+		return err
+	}
+	if err := env.Check(orkState); err != nil {
+		return err
+	}
 	data, err := json.MarshalIndent(orkState, "", "  ")
 	if err != nil {
 		return fmt.Errorf("failed to marshal state: %w", err)
 	}
-	key := b.stateKey(envID)
+	key := b.stateKey(env)
 	b.logger.Debug("saving S3 state", logging.Field{Key: "bucket", Value: b.bucket}, logging.Field{Key: "key", Value: key})
 	return b.putObject(ctx, key, bytes.NewReader(data), "application/json")
 }
 
-func (b *S3) Exists(ctx context.Context, envID string) (bool, error) {
-	return b.objectExists(ctx, b.stateKey(envID))
+func (b *S3) Exists(ctx context.Context, env state.Key) (bool, error) {
+	if err := env.Validate(); err != nil {
+		return false, err
+	}
+	return b.objectExists(ctx, b.stateKey(env))
 }
 
-func (b *S3) Delete(ctx context.Context, envID string) error {
-	prefix := b.envKeyPrefix(envID)
+func (b *S3) Delete(ctx context.Context, env state.Key) error {
+	if err := env.Validate(); err != nil {
+		return err
+	}
+	prefix := b.envKeyPrefix(env)
 	b.logger.Debug("deleting S3 state environment", logging.Field{Key: "bucket", Value: b.bucket}, logging.Field{Key: "prefix", Value: prefix})
 
 	var continuationToken *string
@@ -298,12 +321,15 @@ func (b *S3) Delete(ctx context.Context, envID string) error {
 	return nil
 }
 
-func (b *S3) SaveArtifact(ctx context.Context, envID string, componentName string, artifact state.Artifact, sourcePath string) error {
+func (b *S3) SaveArtifact(ctx context.Context, env state.Key, componentName string, artifact state.Artifact, sourcePath string) error {
+	if err := env.Validate(); err != nil {
+		return err
+	}
 	data, err := os.ReadFile(sourcePath)
 	if err != nil {
 		return err
 	}
-	key, err := b.artifactKey(envID, componentName, artifact)
+	key, err := b.artifactKey(env, componentName, artifact)
 	if err != nil {
 		return err
 	}
@@ -311,8 +337,11 @@ func (b *S3) SaveArtifact(ctx context.Context, envID string, componentName strin
 	return b.putObject(ctx, key, bytes.NewReader(data), "application/octet-stream")
 }
 
-func (b *S3) RestoreArtifact(ctx context.Context, envID string, componentName string, artifact state.Artifact, destinationPath string) error {
-	key, err := b.artifactKey(envID, componentName, artifact)
+func (b *S3) RestoreArtifact(ctx context.Context, env state.Key, componentName string, artifact state.Artifact, destinationPath string) error {
+	if err := env.Validate(); err != nil {
+		return err
+	}
+	key, err := b.artifactKey(env, componentName, artifact)
 	if err != nil {
 		return err
 	}
@@ -333,8 +362,11 @@ func (b *S3) RestoreArtifact(ctx context.Context, envID string, componentName st
 	return os.WriteFile(destinationPath, data, 0600)
 }
 
-func (b *S3) ArtifactExists(ctx context.Context, envID string, componentName string, artifact state.Artifact) (bool, error) {
-	key, err := b.artifactKey(envID, componentName, artifact)
+func (b *S3) ArtifactExists(ctx context.Context, env state.Key, componentName string, artifact state.Artifact) (bool, error) {
+	if err := env.Validate(); err != nil {
+		return false, err
+	}
+	key, err := b.artifactKey(env, componentName, artifact)
 	if err != nil {
 		return false, err
 	}
@@ -387,20 +419,20 @@ func (b *S3) closeBody(body io.Closer, label string, key string) {
 	}
 }
 
-func (b *S3) stateKey(envID string) string {
-	return joinS3Key(b.prefix, envID, "state.json")
+func (b *S3) stateKey(env state.Key) string {
+	return joinS3Key(b.prefix, env.Project, env.EnvID, "state.json")
 }
 
-func (b *S3) envKeyPrefix(envID string) string {
-	return joinS3Key(b.prefix, envID) + "/"
+func (b *S3) envKeyPrefix(env state.Key) string {
+	return joinS3Key(b.prefix, env.Project, env.EnvID) + "/"
 }
 
-func (b *S3) artifactKey(envID string, componentName string, artifact state.Artifact) (string, error) {
+func (b *S3) artifactKey(env state.Key, componentName string, artifact state.Artifact) (string, error) {
 	artifactPath, err := state.CleanArtifactPath(artifact.Path)
 	if err != nil {
 		return "", err
 	}
-	return joinS3Key(b.prefix, envID, "artifacts", componentName, artifactPath), nil
+	return joinS3Key(b.prefix, env.Project, env.EnvID, "artifacts", componentName, artifactPath), nil
 }
 
 func cleanS3Prefix(prefix string) string {

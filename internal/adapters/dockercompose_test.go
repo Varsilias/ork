@@ -152,7 +152,7 @@ func TestDockerComposeApplyForcesBuild(t *testing.T) {
 			Services: map[string][]ComposeServiceMetaData{},
 		},
 	}
-	ctx := WithAdapterContext(context.Background(), NewAdapterContext("demo", &logging.NoopDebugLogger{}, discardEmitter{}))
+	ctx := WithAdapterContext(context.Background(), NewAdapterContext("shop", "demo", &logging.NoopDebugLogger{}, discardEmitter{}))
 
 	if _, err := adapter.Apply(ctx, component, runner); err != nil {
 		t.Fatalf("Apply returned error: %v", err)
@@ -160,7 +160,7 @@ func TestDockerComposeApplyForcesBuild(t *testing.T) {
 	if len(runner.execs) != 1 {
 		t.Fatalf("expected one compose up exec, got %d", len(runner.execs))
 	}
-	want := []string{"docker", "compose", "-f", "compose.yml", "-p", "ork_demo_web", "up", "-d", "--build"}
+	want := []string{"docker", "compose", "-f", "compose.yml", "-p", "ork_shop_demo_web", "up", "-d", "--build"}
 	if got := runner.execs[0].Command; !reflect.DeepEqual(got, want) {
 		t.Fatalf("compose up command mismatch\nwant: %#v\n got: %#v", want, got)
 	}
@@ -176,7 +176,7 @@ func TestDockerComposeDestroyRemovesLocalImages(t *testing.T) {
 			"command":       []interface{}{"docker", "compose"},
 			"compose_files": []interface{}{"compose.yml"},
 			"env":           map[string]interface{}{},
-			"project_name":  "ork_demo_web",
+			"project_name":  "ork_shop_demo_web",
 			"workdir":       "/work/ork/demo/web",
 		},
 	}
@@ -187,7 +187,7 @@ func TestDockerComposeDestroyRemovesLocalImages(t *testing.T) {
 	if len(runner.execs) != 1 {
 		t.Fatalf("expected one compose down exec, got %d", len(runner.execs))
 	}
-	want := []string{"docker", "compose", "-f", "compose.yml", "-p", "ork_demo_web", "down", "-v", "--rmi", "local"}
+	want := []string{"docker", "compose", "-f", "compose.yml", "-p", "ork_shop_demo_web", "down", "-v", "--rmi", "local"}
 	if got := runner.execs[0].Command; !reflect.DeepEqual(got, want) {
 		t.Fatalf("compose down command mismatch\nwant: %#v\n got: %#v", want, got)
 	}

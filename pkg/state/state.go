@@ -102,7 +102,7 @@ type ComponentState struct {
 // OrkState represents the durable state of an entire Ork environment.
 type OrkState struct {
 	EnvID      string           `json:"env_id"`
-	ManifestID string           `json:"manifest_id"`
+	Project    string           `json:"project"`
 	Components []ComponentState `json:"components"`
 	CreatedAt  string           `json:"created_at"`
 	UpdatedAt  string           `json:"updated_at"`
@@ -113,21 +113,21 @@ type OrkState struct {
 // Manager binds a backend to one environment ID and coordinates state and
 // artifact persistence.
 type Manager struct {
-	envID   string
+	key     Key
 	backend Backend
 }
 
-// NewManager creates a state manager scoped to envID.
-func NewManager(envID string, backend Backend) *Manager {
-	return &Manager{envID: envID, backend: backend}
+// NewManager creates a state manager scoped to one project and environment.
+func NewManager(key Key, backend Backend) *Manager {
+	return &Manager{key: key, backend: backend}
 }
 
 // New creates an empty environment state document.
-func New(envID, manifestID string, logger logging.DebugLogger) *OrkState {
+func New(envID, project string, logger logging.DebugLogger) *OrkState {
 	now := time.Now().UTC().Format(time.RFC3339)
 	return &OrkState{
 		EnvID:      envID,
-		ManifestID: manifestID,
+		Project:    project,
 		Components: make([]ComponentState, 0),
 		CreatedAt:  now,
 		UpdatedAt:  now,
@@ -136,13 +136,13 @@ func New(envID, manifestID string, logger logging.DebugLogger) *OrkState {
 }
 
 // LoadOrNew loads an existing environment or creates an unsaved empty state.
-func (sm *Manager) LoadOrNew(manifestID string, logger logging.DebugLogger) (*OrkState, error) {
+func (sm *Manager) LoadOrNew(logger logging.DebugLogger) (*OrkState, error) {
 	exists, err := sm.Exists(context.Background())
 	if err != nil {
 		return nil, err
 	}
 	if !exists {
-		return New(sm.envID, manifestID, logger), nil
+		return New(sm.key.EnvID, sm.key.Project, logger), nil
 	}
 
 	current, err := sm.Load()
@@ -155,7 +155,7 @@ func (sm *Manager) LoadOrNew(manifestID string, logger logging.DebugLogger) (*Or
 
 // Load reads the environment state from the configured backend.
 func (sm *Manager) Load() (*OrkState, error) {
-	return sm.backend.Load(context.Background(), sm.envID)
+	return sm.backend.Load(context.Background(), sm.key)
 }
 
 // UpsertComponent adds or replaces component state while preserving its
@@ -288,17 +288,17 @@ func (s *OrkState) markComponentStatus(name string, status Status, stage Stage) 
 
 // Save writes the environment state to the configured backend.
 func (sm *Manager) Save(state *OrkState) error {
-	return sm.backend.Save(context.Background(), sm.envID, state)
+	return sm.backend.Save(context.Background(), sm.key, state)
 }
 
 // Exists reports whether the configured backend contains this environment.
 func (sm *Manager) Exists(ctx context.Context) (bool, error) {
-	return sm.backend.Exists(ctx, sm.envID)
+	return sm.backend.Exists(ctx, sm.key)
 }
 
 // Delete removes the complete environment state bundle, including artifacts.
 func (sm *Manager) Delete() error {
-	return sm.backend.Delete(context.Background(), sm.envID)
+	return sm.backend.Delete(context.Background(), sm.key)
 }
 
 // NewComponentState builds the durable applied state returned by an adapter.

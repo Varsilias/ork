@@ -25,11 +25,11 @@ Config fields:
 Layout:
 
 ```text
-<root>/<env-id>/state.json
-<root>/<env-id>/artifacts/<component-name>/<artifact-path>
+<root>/<project>/<env-id>/state.json
+<root>/<project>/<env-id>/artifacts/<component-name>/<artifact-path>
 ```
 
-After a successful `down`, ork removes `<root>/<env-id>`.
+After a successful `down`, ork removes `<root>/<project>/<env-id>`.
 
 ## S3
 
@@ -51,7 +51,7 @@ Config fields:
 | Field | Required | Default | Description |
 | --- | --- | --- | --- |
 | `bucket` | Yes | None | S3 bucket that stores state objects. |
-| `prefix` | No | Empty | Key prefix before `<env-id>/state.json`. Leading and trailing slashes are normalized. |
+| `prefix` | No | Empty | Key prefix before `<project>/<env-id>/state.json`. Leading and trailing slashes are normalized. |
 | `region` | No | AWS SDK default | Region passed to the AWS SDK config loader. |
 | `endpoint` | No | AWS S3 | Absolute HTTP or HTTPS endpoint for S3-compatible object storage. Credentials, query parameters, and fragments are not allowed in the URL. |
 | `force_path_style` | No | `false` | Use path-style bucket addressing. Commonly required by self-hosted S3-compatible services. |
@@ -70,8 +70,8 @@ Auth fields:
 Layout:
 
 ```text
-s3://<bucket>/<prefix>/<env-id>/state.json
-s3://<bucket>/<prefix>/<env-id>/artifacts/<component-name>/<artifact-path>
+s3://<bucket>/<prefix>/<project>/<env-id>/state.json
+s3://<bucket>/<prefix>/<project>/<env-id>/artifacts/<component-name>/<artifact-path>
 ```
 
 When `auth` is omitted, the S3 backend uses ambient authentication through the AWS SDK default config chain. This includes `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, optional `AWS_SESSION_TOKEN`, shared AWS configuration files, and workload identity when running on AWS. Credentials do not belong in the manifest or endpoint URL.
@@ -129,10 +129,10 @@ The configured service must support `GetObject`, `PutObject`, `HeadObject`, `Lis
 
 `server_side_encryption: aws:kms` and `kms_key_id` are AWS-specific. Omit them unless the selected provider explicitly supports the same request fields. For a self-hosted service, configure encryption and durable storage on the service itself.
 
-`ork environments list` uses `ListObjectsV2` on the configured prefix and `GetObject` on each environment’s `state.json` to match manifest IDs. It needs permission to list that prefix and read those documents, even when filtering by manifest. It does not download artifacts.
+`ork environments list` requires `ListObjectsV2` on the project prefix and `GetObject` on each matching `state.json`. Using `--all` expands the scope to the whole configured prefix. Listing skips artifact downloads.
 
-After a successful `down`, ork deletes objects under `<prefix>/<env-id>/`.
+After a successful `down`, ork deletes objects under `<prefix>/<project>/<env-id>/`.
 
 ## Locking
 
-The current backend interface does not implement locking or optimistic revisions. Avoid concurrent writes to the same `env-id`.
+The current backend interface does not implement locking or optimistic revisions. Avoid concurrent writes to the same project and environment ID.

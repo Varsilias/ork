@@ -1,7 +1,8 @@
 version: ork/1.0
 
+name: script-smoke
+
 metadata:
-  id: script-smoke
   description: Local script adapter smoke test
   owner:
     name: ork

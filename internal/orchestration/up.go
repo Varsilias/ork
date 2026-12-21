@@ -59,7 +59,7 @@ func RunUpWithOptions(envID string, m *manifestcore.Manifest, logger logging.Log
 
 	emitter := events.NewRendererEmitter()
 	debugLogger := logger.AsDebugLogger()
-	adapterCtx := adapters.NewAdapterContext(envID, debugLogger, emitter)
+	adapterCtx := adapters.NewAdapterContext(m.Name, envID, debugLogger, emitter)
 	ctx := adapters.WithAdapterContext(context.Background(), adapterCtx)
 	resolvedStateConfig, err := resolveStateConfig(ctx, m.State, stateConfigResolver(inputsResolver))
 	if err != nil {
@@ -69,8 +69,8 @@ func RunUpWithOptions(envID string, m *manifestcore.Manifest, logger logging.Log
 	if err != nil {
 		return fmt.Errorf("failed to configure state backend: %w", err)
 	}
-	stateManager := state.NewManager(envID, stateBackend)
-	currentState, err := stateManager.LoadOrNew(m.Metadata.ID, debugLogger)
+	stateManager := state.NewManager(state.Key{Project: m.Name, EnvID: envID}, stateBackend)
+	currentState, err := stateManager.LoadOrNew(debugLogger)
 	if err != nil {
 		return fmt.Errorf("failed to initialize state: %w", err)
 	}

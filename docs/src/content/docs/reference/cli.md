@@ -16,7 +16,7 @@ Most examples use the long flags. Short aliases are available for common options
 ## init
 
 ```sh
-ork init [--file ork.yaml] [--id my-project] [--force]
+ork init [--file ork.yaml] [--name my-project] [--force]
 ```
 
 Creates a starter manifest. By default, `init` writes `ork.yaml` and refuses to overwrite an existing file.
@@ -24,7 +24,7 @@ Creates a starter manifest. By default, `init` writes `ork.yaml` and refuses to 
 Flags:
 
 - `--file`, `-f`: manifest path, default `ork.yaml`
-- `--id`: manifest metadata ID, defaulting to the current directory name
+- `--name`: project name to write into the manifest, defaulting to the manifest directory name
 - `--force`: overwrite an existing manifest
 
 ## up
@@ -67,7 +67,7 @@ ork environments list [--file ork.yaml] [--all] [--output table|json] [--param k
 
 Use `ork env ls` as a shorthand. No environment ID is required.
 
-ork reads the manifest to resolve the [state backend](/reference/state-backends/) and lists saved environments in environment ID order. By default, the saved manifest ID must match `metadata.id`. Manifests with the same ID share a listing, including manifests that omit the ID. Use `--all` to include other manifest IDs in the same local directory or S3 prefix.
+ork reads the manifest to resolve the [state backend](/reference/state-backends/) and lists saved environments in environment ID order. The list defaults to the [current project](/concepts/environments/). Use `--all` to include other projects in the same local directory or S3 prefix.
 
 ```sh
 ork env ls
@@ -75,11 +75,11 @@ ork env ls --all -o json
 ork environments list -f team.yaml --params-file team.env
 ```
 
-The table shows the environment, manifest, recorded component count, counts by component status and last update time. Failed or interrupted runs remain visible while their state exists. Listing reads saved checkpoints without contacting runners or checking live resources.
+The table shows the environment, project, recorded component count, counts by component status and last update time. Failed or interrupted runs remain visible while their state exists. Listing reads saved checkpoints without contacting runners or checking live resources.
 
-JSON output is an array of summaries with `env_id`, `manifest_id`, `components`, `status_counts`, `created_at` and `updated_at`. An empty result is `[]`. Both formats omit outputs, adapter payloads and artifacts.
+JSON output is an array of summaries with `env_id`, `project`, `components`, `status_counts`, `created_at` and `updated_at`. An empty result is `[]`. Both formats omit outputs, adapter payloads and artifacts.
 
-If a state document is unreadable or its environment ID disagrees with its location, the command fails before printing a partial list.
+If a state document is unreadable or its project or environment ID disagrees with its location, the command fails before printing a partial list.
 
 ## state inspect
 
