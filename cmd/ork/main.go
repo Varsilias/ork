@@ -166,7 +166,7 @@ func main() {
 				logging.Field{Key: "manifest", Value: manifestPath},
 			), params.Merge(), orchestration.StateInspectOptions{
 				Output: stateInspectOutput,
-				Writer: os.Stdout,
+				Writer: cmd.OutOrStdout(),
 			})
 		},
 	}
@@ -178,6 +178,37 @@ func main() {
 	_ = stateInspectCmd.MarkPersistentFlagRequired("env-id")
 	stateCmd.AddCommand(stateInspectCmd)
 
+	environmentsCmd := &cobra.Command{
+		Use:     "environments",
+		Aliases: []string{"env"},
+		Short:   "Discover environments from persisted state",
+	}
+	var listOptions orchestration.EnvironmentListOptions
+	listCmd := &cobra.Command{
+		Use:     "list",
+		Aliases: []string{"ls"},
+		Short:   "List saved environments for this manifest",
+		Args:    cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, args []string) error {
+			m, err := manifest.Load(manifestPath, logger)
+			if err != nil {
+				return err
+			}
+			params, err := LoadParameters(paramsFile, cliParams)
+			if err != nil {
+				return err
+			}
+			listOptions.Writer = cmd.OutOrStdout()
+			return orchestration.RunEnvironmentList(cmd.Context(), m, logger.AsDebugLogger(), params.Merge(), listOptions)
+		},
+	}
+	listCmd.Flags().StringVarP(&manifestPath, "file", "f", "ork.yaml", "Path to manifest")
+	listCmd.Flags().StringArrayVar(&cliParams, "param", nil, "Manifest input in key=value format (repeatable)")
+	listCmd.Flags().StringVar(&paramsFile, "params-file", "", "Path to YAML or env params file")
+	listCmd.Flags().StringVarP(&listOptions.Output, "output", "o", "table", "Output format: table or json")
+	listCmd.Flags().BoolVar(&listOptions.All, "all", false, "Include all manifest IDs in this state backend")
+	environmentsCmd.AddCommand(listCmd)
+
 	versionCmd := &cobra.Command{
 		Use:   "version",
 		Short: "Show version information",
@@ -186,7 +217,7 @@ func main() {
 		},
 	}
 
-	rootCmd.AddCommand(initCmd, upCmd, downCmd, stateCmd, versionCmd)
+	rootCmd.AddCommand(initCmd, upCmd, downCmd, environmentsCmd, stateCmd, versionCmd)
 	if err := rootCmd.Execute(); err != nil {
 		fmt.Println(err)
 		os.Exit(1)

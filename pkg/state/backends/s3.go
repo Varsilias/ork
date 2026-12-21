@@ -21,6 +21,7 @@ import (
 	"github.com/go-viper/mapstructure/v2"
 	"ork/pkg/logging"
 	"ork/pkg/state"
+	"ork/pkg/utils"
 )
 
 // S3Config configures AWS S3 or an S3-compatible object store.
@@ -180,6 +181,36 @@ func decodeS3Config(rawConfig map[string]interface{}) (S3Config, error) {
 		return S3Config{}, fmt.Errorf("invalid S3 state backend config: kms_key_id requires server_side_encryption=%q", types.ServerSideEncryptionAwsKms)
 	}
 	return cfg, nil
+}
+
+// ListEnvironmentIDs matches only <prefix>/<env-id>/state.json, never artifacts.
+func (b *S3) ListEnvironmentIDs(ctx context.Context) ([]string, error) {
+	prefix := b.prefix
+	if prefix != "" {
+		prefix += "/"
+	}
+	pages := s3.NewListObjectsV2Paginator(b.client, &s3.ListObjectsV2Input{
+		Bucket: aws.String(b.bucket),
+		Prefix: aws.String(prefix),
+	})
+	var ids []string
+	for pages.HasMorePages() {
+		page, err := pages.NextPage(ctx)
+		if err != nil {
+			return nil, fmt.Errorf("failed to list S3 state objects: %w", err)
+		}
+		for _, object := range page.Contents {
+			key, ok := strings.CutPrefix(aws.ToString(object.Key), prefix)
+			if !ok {
+				continue
+			}
+			id, ok := strings.CutSuffix(key, "/state.json")
+			if ok && utils.ValidateEnvID(id) == nil {
+				ids = append(ids, id)
+			}
+		}
+	}
+	return ids, nil
 }
 
 func (b *S3) Load(ctx context.Context, envID string) (*state.OrkState, error) {

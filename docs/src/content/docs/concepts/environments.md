@@ -9,10 +9,14 @@ The manifest describes the desired shape. The `env-id` identifies one concrete i
 
 ```sh
 ork up --env-id pr-123
+ork environments list
+ork state inspect --env-id pr-123
 ork down --env-id pr-123
 ```
 
 The same manifest can be used for multiple concurrent environments as long as component adapters isolate names and work directories using the environment ID.
+
+Use [`ork environments list`](/reference/cli/#environments-list) to find saved environments for the current manifest. Use `ork env ls --all` to see every manifest sharing the configured backend. The list reflects the last saved state, so a failed run can appear alongside successful ones.
 
 ## State Bundle
 

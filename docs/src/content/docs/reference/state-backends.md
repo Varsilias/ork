@@ -96,7 +96,7 @@ state:
 
 Literal access-key values are accepted, but they make the manifest a secret-bearing document and are not recommended. Explicit access-key credentials override the machine's ambient AWS identity for the state backend client only.
 
-All string values in `state.auth` and `state.config` support `${inputs.name}` and `${ENVIRONMENT_VARIABLE}` interpolation. State interpolation happens before the backend is constructed, so component outputs cannot be referenced. `up`, `down`, and `state inspect` all apply the same resolution rules.
+All string values in `state.auth` and `state.config` support `${inputs.name}` and `${ENVIRONMENT_VARIABLE}` interpolation. State interpolation happens before the backend is constructed, so component outputs cannot be referenced. `up`, `down`, `environments list`, and `state inspect` all apply the same resolution rules.
 
 ### S3-compatible object storage
 
@@ -128,6 +128,8 @@ The profile name is a user-defined local label. The credential values remain out
 The configured service must support `GetObject`, `PutObject`, `HeadObject`, `ListObjectsV2`, and `DeleteObjects`. `region` is still used for request signing; use the region required by the service, or its documented compatibility value.
 
 `server_side_encryption: aws:kms` and `kms_key_id` are AWS-specific. Omit them unless the selected provider explicitly supports the same request fields. For a self-hosted service, configure encryption and durable storage on the service itself.
+
+`ork environments list` uses `ListObjectsV2` on the configured prefix and `GetObject` on each environment’s `state.json` to match manifest IDs. It needs permission to list that prefix and read those documents, even when filtering by manifest. It does not download artifacts.
 
 After a successful `down`, ork deletes objects under `<prefix>/<env-id>/`.
 

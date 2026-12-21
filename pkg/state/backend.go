@@ -5,6 +5,8 @@ import "context"
 // Backend persists one environment state document and its adapter-declared
 // artifacts. Implementations must scope all keys and deletion to envID.
 type Backend interface {
+	// ListEnvironmentIDs returns IDs with a state document in this backend.
+	ListEnvironmentIDs(ctx context.Context) ([]string, error)
 	Load(ctx context.Context, envID string) (*OrkState, error)
 	Save(ctx context.Context, envID string, state *OrkState) error
 	Exists(ctx context.Context, envID string) (bool, error)

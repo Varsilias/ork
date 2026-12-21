@@ -10,6 +10,7 @@ import (
 	"github.com/go-viper/mapstructure/v2"
 	"ork/pkg/logging"
 	"ork/pkg/state"
+	"ork/pkg/utils"
 )
 
 // LocalConfig configures filesystem-backed state persistence.
@@ -47,6 +48,37 @@ func NewLocal(root string, logger logging.DebugLogger) *Local {
 		root = ".ork"
 	}
 	return &Local{root: root, logger: normalizeLogger(logger)}
+}
+
+// ListEnvironmentIDs ignores runner workspaces, symlinks and artifact-only directories.
+func (b *Local) ListEnvironmentIDs(ctx context.Context) ([]string, error) {
+	entries, err := os.ReadDir(b.root)
+	if os.IsNotExist(err) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("failed to list local state: %w", err)
+	}
+	var ids []string
+	for _, entry := range entries {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		if !entry.IsDir() || utils.ValidateEnvID(entry.Name()) != nil {
+			continue
+		}
+		info, err := os.Lstat(b.stateFile(entry.Name()))
+		if os.IsNotExist(err) {
+			continue
+		}
+		if err != nil {
+			return nil, fmt.Errorf("failed to check local state: %w", err)
+		}
+		if info.Mode().IsRegular() {
+			ids = append(ids, entry.Name())
+		}
+	}
+	return ids, nil
 }
 
 func (b *Local) Load(ctx context.Context, envID string) (*state.OrkState, error) {

@@ -4,7 +4,10 @@ import (
 	"context"
 	"fmt"
 
+	"ork/pkg/logging"
 	manifestcore "ork/pkg/manifest/core"
+	"ork/pkg/state"
+	statebackends "ork/pkg/state/backends"
 	"ork/pkg/varresolvers"
 )
 
@@ -38,4 +41,23 @@ func stateConfigResolver(inputsResolver *varresolvers.InputsResolver) varresolve
 			varresolvers.NewEnvResolver(),
 		},
 	}
+}
+
+func stateReadBackend(ctx context.Context, m *manifestcore.Manifest, logger logging.DebugLogger, inputs map[string]string) (state.Backend, error) {
+	if inputs == nil {
+		inputs = make(map[string]string)
+	}
+	inputsResolver, err := varresolvers.NewInputsResolver(inputs, m.Inputs)
+	if err != nil {
+		return nil, fmt.Errorf("failed to resolve inputs: %w", err)
+	}
+	resolvedStateConfig, err := resolveStateConfig(ctx, m.State, stateConfigResolver(inputsResolver))
+	if err != nil {
+		return nil, err
+	}
+	stateBackend, err := statebackends.FromManifestContext(ctx, resolvedStateConfig, logger)
+	if err != nil {
+		return nil, fmt.Errorf("failed to configure state backend: %w", err)
+	}
+	return stateBackend, nil
 }

@@ -75,11 +75,12 @@ Run it:
 
 ```sh
 bin/ork up --env-id demo
+bin/ork environments list
 bin/ork state inspect --env-id demo
 bin/ork down --env-id demo
 ```
 
-After a successful `down`, ork deletes the environment state bundle.
+`ork environments list` (or `ork env ls`) shows saved environments matching the manifest ID. Use `--all` for every manifest in the configured state backend and `-o json` for scripts. After a successful `down`, ork deletes the environment state bundle and the environment leaves the list.
 
 ## Documentation
 
