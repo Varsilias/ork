@@ -33,7 +33,7 @@ func (r *ComponentResolver) Resolve(ctx context.Context, expr string) (string, e
 	}
 
 	parts := strings.SplitN(expr, ".", 3)
-	// Safe: Handles guarantees three parts.
+	// Safe: CanResolveExpr guarantees three parts.
 	compName, outputName := parts[0], parts[2]
 
 	r.mutex.RLock()
