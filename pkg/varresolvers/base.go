@@ -9,7 +9,7 @@ import (
 // Resolver maps one interpolation expression to its string value.
 type Resolver interface {
 	Resolve(ctx context.Context, path string) (string, error)
-	Handles(expr string) bool
+	CanResolveExpr(expr string) bool
 }
 
 var re = regexp.MustCompile(`\$\{([^}]+)}`)

@@ -12,16 +12,16 @@ type ChainResolver struct {
 
 func (c *ChainResolver) Resolve(ctx context.Context, expr string) (string, error) {
 	for _, r := range c.Resolvers {
-		if r.Handles(expr) {
+		if r.CanResolveExpr(expr) {
 			return r.Resolve(ctx, expr)
 		}
 	}
 	return "", fmt.Errorf("could not resolve %q", expr)
 }
 
-func (c *ChainResolver) Handles(expr string) bool {
+func (c *ChainResolver) CanResolveExpr(expr string) bool {
 	for _, r := range c.Resolvers {
-		if r.Handles(expr) {
+		if r.CanResolveExpr(expr) {
 			return true
 		}
 	}

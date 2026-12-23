@@ -28,7 +28,7 @@ func NewComponentResolver() *ComponentResolver {
 
 // Resolve an expression like "component.outputs.db_url"
 func (r *ComponentResolver) Resolve(ctx context.Context, expr string) (string, error) {
-	if !r.Handles(expr) {
+	if !r.CanResolveExpr(expr) {
 		return "", fmt.Errorf("%q is not a component reference", expr)
 	}
 
@@ -60,8 +60,8 @@ func (r *ComponentResolver) Resolve(ctx context.Context, expr string) (string, e
 	return "", fmt.Errorf("component %q not yet executed", compName)
 }
 
-// Handles reports whether expr has shape of <component>.outputs.<name>
-func (r *ComponentResolver) Handles(expr string) bool {
+// CanResolveExpr reports whether expr has shape of <component>.outputs.<name>
+func (r *ComponentResolver) CanResolveExpr(expr string) bool {
 	// Output names may themselves contain dots for reserved namespaces like
 	// "_meta.ports.services.web.80", so only split component.outputs once.
 	parts := strings.SplitN(expr, ".", 3)

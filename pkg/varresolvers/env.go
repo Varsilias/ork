@@ -16,7 +16,7 @@ func NewEnvResolver() *EnvResolver {
 }
 
 func (r *EnvResolver) Resolve(ctx context.Context, expr string) (string, error) {
-	if !r.Handles(expr) {
+	if !r.CanResolveExpr(expr) {
 		return "", fmt.Errorf("%q is not an environment variable", expr)
 	}
 	val, ok := os.LookupEnv(expr)
@@ -26,7 +26,7 @@ func (r *EnvResolver) Resolve(ctx context.Context, expr string) (string, error) 
 	return val, nil
 }
 
-// Handles reports whether expr is an env variable reference e.g: ORK_OUTPUT_ENV.
-func (r *EnvResolver) Handles(expr string) bool {
+// CanResolveExpr reports whether expr is an env variable reference e.g: ORK_OUTPUT_ENV.
+func (r *EnvResolver) CanResolveExpr(expr string) bool {
 	return !strings.Contains(expr, ".")
 }
